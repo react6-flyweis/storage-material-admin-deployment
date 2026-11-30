@@ -19,6 +19,9 @@ type Lead = {
   _id?: string;
   backendId?: string;
   name: string;
+  /** Customer name parts, for the chat header and its Edit name dialog. */
+  customerFirstName?: string | null;
+  customerLastName?: string | null;
   /** lead.source, e.g. "messenger" for Facebook leads. */
   source?: string | null;
   chatCount?: number;
