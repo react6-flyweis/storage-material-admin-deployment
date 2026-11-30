@@ -939,11 +939,9 @@ export type UpdateLeadPayload = {
   quoteValue?: number;
   notes?: string;
   priority?: string;
-  // customer fields
-  customerFirstName?: string;
-  customerLastName?: string;
-  customerEmail?: string;
-  customerPhone?: string;
+  /** Customer name. firstName cannot be empty when sent; lastName "" clears it. */
+  firstName?: string;
+  lastName?: string;
   /** Customer contact. Blank ("") leaves the saved value unchanged. */
   email?: string;
   phone?: string;
