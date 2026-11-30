@@ -73,6 +73,7 @@ import {
 } from "@/lib/chat-source";
 import ChannelBadge from "@/components/leads/channel-badge";
 import MetaLeadFormCard from "@/components/leads/meta-lead-form-card";
+import LeadDetailsSkeleton from "@/components/leads/lead-details-skeleton";
 import LeadDetailsErrorState, {
   getLeadDetailsErrorKind,
   retryUnlessClientError,
@@ -161,7 +162,7 @@ export default function LeadDetails() {
   });
 
   if (isLoading) {
-    return <div className="p-6">Loading lead details...</div>;
+    return <LeadDetailsSkeleton />;
   }
 
   // No id in the URL, request failed, or the API answered without a lead.
