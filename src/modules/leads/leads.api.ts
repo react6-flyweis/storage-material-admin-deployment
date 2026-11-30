@@ -565,6 +565,63 @@ export async function getLeadChatStatusProvider(leadId: string) {
   return response.data;
 }
 
+/** Send only the fields that change. `lastName: ""` clears the last name. */
+export type UpdateLeadCustomerNamePayload = {
+  firstName?: string;
+  lastName?: string;
+};
+
+export type UpdateLeadCustomerNameResponse = {
+  success: boolean;
+  message?: string;
+  data: {
+    leadId: string;
+    customer: {
+      _id: string;
+      customerId?: string;
+      firstName?: string;
+      lastName?: string;
+      source?: string;
+    };
+  };
+};
+
+/** Edit the customer's name from a lead (Messenger leads often arrive without one). */
+export async function updateLeadCustomerNameProvider(
+  leadId: string,
+  payload: UpdateLeadCustomerNamePayload,
+) {
+  const response = await apiClient.put<UpdateLeadCustomerNameResponse>(
+    `/api/admin/leads/${encodeURIComponent(leadId)}/customer-name`,
+    payload
+  );
+  return response.data;
+}
+
+export type AiTakeoverResponse = {
+  success: boolean;
+  message?: string;
+  data: {
+    status: ChatStatusData;
+    /** true when Sam was still replying before this call. */
+    wasAiActive: boolean;
+    temperature?: "hot" | "warm" | "cold" | string;
+    temperatureManual?: boolean;
+  };
+};
+
+/**
+ * Stop Sam (the AI) replying on this lead so staff own the thread.
+ * `markHot` defaults to true on the backend (lead becomes hot, manual override).
+ */
+export async function aiTakeoverProvider(leadId: string, options?: { markHot?: boolean }) {
+  const response = await apiClient.put<AiTakeoverResponse>(
+    `/api/admin/leads/${encodeURIComponent(leadId)}/ai-takeover`,
+    options ?? {}
+  );
+  return response.data;
+}
+
 export type PublicChatHistoryData = {
   messages?: ChatMessage[];
   chat?: {

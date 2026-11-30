@@ -22,6 +22,7 @@ import {
   Flag,
   Archive,
   RotateCcw,
+  Pencil,
 } from "lucide-react";
 import ArchiveLeadDialog from "@/components/leads/archive-lead-dialog";
 import RestoreLeadDialog from "@/components/leads/restore-lead-dialog";
@@ -68,6 +69,7 @@ import {
   getLeadSourceBadge,
   isMetaLeadAdLead,
   isOptionalContactLead,
+  getCustomerFullName,
 } from "@/lib/chat-source";
 import ChannelBadge from "@/components/leads/channel-badge";
 import MetaLeadFormCard from "@/components/leads/meta-lead-form-card";
@@ -75,6 +77,7 @@ import LeadDetailsErrorState, {
   getLeadDetailsErrorKind,
   retryUnlessClientError,
 } from "@/components/leads/lead-details-error-state";
+import EditCustomerNameDialog from "@/components/leads/edit-customer-name-dialog";
 import { useState } from "react";
 // import { useLeadQuotationsQuery } from "@/modules/quotations/quotations.hooks";
 // import LeadRfqTab from "./lead-rfq-tab";
@@ -123,6 +126,7 @@ export default function LeadDetails() {
   }
   const [isAddFollowUpOpen, setIsAddFollowUpOpen] = useState(false);
   const [isAddMeetingOpen, setIsAddMeetingOpen] = useState(false);
+  const [isEditNameOpen, setIsEditNameOpen] = useState(false);
 
   const {
     data: response,
@@ -185,6 +189,8 @@ export default function LeadDetails() {
   const contactPhone = getCleanPhone(customer?.phone);
   const contactEmail = getCleanEmail(customer?.email);
   const missingContactLabel = isMessenger ? "Not provided" : null;
+  // Messenger leads often have no real name (or a "Facebook" placeholder) — staff can add one.
+  const customerFullName = getCustomerFullName(customer);
 
   const scoreBreakdown = lead?.leadScoring?.scoreBreakdown || {};
 
@@ -223,7 +229,7 @@ export default function LeadDetails() {
           Back
         </Button>
         <h2 className="text-xl font-bold text-gray-900">
-          Leads Details - {customer?.firstName || "Unknown"}
+          Leads Details - {customerFullName || "Unknown"}
         </h2>
       </div>
       <Card className="flex-1">
@@ -232,7 +238,7 @@ export default function LeadDetails() {
           <div>
             <div className="flex items-center gap-3">
               <h2 className="text-xl font-bold text-gray-900">
-                Leads Details - {customer?.firstName || "Unknown"}
+                Leads Details - {customerFullName || "Unknown"}
               </h2>
               {/* Action Buttons Row */}
               <div
@@ -505,8 +511,22 @@ export default function LeadDetails() {
                       Contact Information
                     </h3>
                     <div className="bg-gray-50/50 rounded-lg p-4 space-y-3">
-                      <div className="font-semibold text-gray-900 mb-1">
-                        {customer?.firstName || "Unknown"}
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <span className="font-semibold text-gray-900">
+                          {customerFullName || "Unknown"}
+                        </span>
+                        {leadId ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 px-1.5 text-xs text-gray-500 hover:text-gray-800"
+                            onClick={() => setIsEditNameOpen(true)}
+                          >
+                            <Pencil className="h-3 w-3 mr-1" />
+                            {customerFullName ? "Edit" : "Add name"}
+                          </Button>
+                        ) : null}
                       </div>
                       <div className="flex items-center gap-3 text-sm">
                         <Phone className="w-4 h-4 text-gray-400" />
@@ -1116,7 +1136,9 @@ export default function LeadDetails() {
                 lead={{
                   id: lead?.jobId || leadId || "",
                   backendId: leadId,
-                  name: customer?.firstName || "Unknown",
+                  name: customerFullName || "Unknown",
+                  customerFirstName: customer?.firstName ?? "",
+                  customerLastName: customer?.lastName ?? "",
                   source: lead?.source,
                   assignedToName:
                     typeof lead?.assignedSales === "object"
@@ -1227,6 +1249,16 @@ export default function LeadDetails() {
         }
         disabledLeadId={true}
       />
+
+      {leadId ? (
+        <EditCustomerNameDialog
+          open={isEditNameOpen}
+          onOpenChange={setIsEditNameOpen}
+          leadId={leadId}
+          firstName={customer?.firstName}
+          lastName={customer?.lastName}
+        />
+      ) : null}
     </div>
   );
 }

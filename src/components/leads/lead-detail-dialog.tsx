@@ -20,6 +20,7 @@ import {
   getLeadSourceBadge,
   isMetaLeadAdLead,
   isOptionalContactLead,
+  getCustomerFullName,
 } from "@/lib/chat-source";
 import ChannelBadge from "@/components/leads/channel-badge";
 import MetaLeadFormCard from "@/components/leads/meta-lead-form-card";
@@ -67,6 +68,7 @@ type LeadDetailResponse = {
       customerId?: {
         customerId?: string;
         firstName?: string;
+        lastName?: string;
         email?: string;
         phone?: {
           number?: string;
@@ -597,7 +599,7 @@ export default function LeadDetailDialog({
           <DialogHeader className="border-b">
             <div className="flex items-center gap-4">
               <DialogTitle className="text-2xl">
-                Leads Details - {customer?.firstName ?? lead.name}
+                Leads Details - {getCustomerFullName(customer) || lead.name}
               </DialogTitle>
               <Badge
                 variant="outline"
@@ -732,7 +734,7 @@ export default function LeadDetailDialog({
                     <div>
                       <div className="text-xs text-gray-500">Full Name</div>
                       <div className="text-sm text-gray-900">
-                        {customer?.firstName ?? lead.name}
+                        {getCustomerFullName(customer) || lead.name}
                       </div>
                     </div>
                     <div>
@@ -1079,7 +1081,8 @@ export default function LeadDetailDialog({
           backendId: lead.backendId,
           _id: lead._id,
           name: lead.name,
-          customerName: customer?.firstName,
+          customerFirstName: customer?.firstName ?? "",
+          customerLastName: customer?.lastName ?? "",
           source: leadDetail?.source,
           chatCount: lead.chatCount,
         }}
