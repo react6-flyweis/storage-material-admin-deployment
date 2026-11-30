@@ -47,6 +47,7 @@ import {
 import FilterTabs, { type Period } from "@/components/FilterTabs";
 import DateRangeFilter from "@/components/ui/date-range-filter";
 import { cn } from "@/lib/utils";
+import { getCustomerFullName } from "@/lib/chat-source";
 
 type StatCardSkeletonProps = {
   color: string;
@@ -300,9 +301,8 @@ export default function LeadsPage() {
         id: lead.jobId ?? lead._id,
         backendId: lead._id,
         jobId: lead.jobId,
-        customerName: lead.customerId
-          ? `${lead.customerId.firstName || ""}`.trim() + (lead.customerId.lastName ? ` ${lead.customerId.lastName}` : "") || "Unknown Customer"
-          : "Unknown Customer",
+        // Blank / "Facebook" placeholder names (Messenger) fall back to "Unknown Customer".
+        customerName: getCustomerFullName(lead.customerId) || "Unknown Customer",
         name: lead.projectName || "",
         businessUnit: lead.businessUnit,
         businessUnitLabel: formatBusinessUnit(lead.businessUnit, lead.businessUnitLabel),
