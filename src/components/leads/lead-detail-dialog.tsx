@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import LeadAgreementSummary from "@/components/leads/contract/lead-agreement-summary";
 import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
@@ -12,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, FileText, MessageSquareIcon, User } from "lucide-react";
+import { CheckCircle, MessageSquareIcon, User } from "lucide-react";
 import ChatDialog from "./chat-dialog";
 import {
   getCleanEmail,
@@ -870,19 +871,10 @@ export default function LeadDetailDialog({
                   <h4 className="text-sm font-medium text-gray-900">
                     Signed Contract/Agreement
                   </h4>
-                  <div className="p-4 rounded-lg bg-gray-50 flex items-center gap-4">
-                    <div className="p-3 rounded-full bg-green-100">
-                      <FileText className="h-5 w-5 text-green-600" />
-                    </div>
-                    <div>
-                      <div className="text-sm font-medium">
-                        Signed contact/Agreement
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        Signed on: 12 April 2025
-                      </div>
-                    </div>
-                  </div>
+                  <LeadAgreementSummary
+                    leadId={effectiveLeadId}
+                    onNavigate={() => handleDialogOpenChange(false)}
+                  />
                 </div>
               </div>
 

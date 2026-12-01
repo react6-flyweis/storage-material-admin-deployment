@@ -7,7 +7,6 @@ import {
   Phone,
   Mail,
   User,
-  FileText,
   // MessageSquare,
   // History,
   // Activity,
@@ -54,6 +53,7 @@ import QuoteSummaryDialog from "@/components/leads/quote-summary-dialog";
 import LeadTranscriptsCard from "@/components/leads/lead-transcripts-card";
 import LeadLifecycleTab from "./lead-lifecycle-tab";
 import LeadDocumentsTab from "./lead-documents-tab";
+import LeadAgreementSummary from "@/components/leads/contract/lead-agreement-summary";
 import LeadCallHistoryTab from "./lead-call-history-tab";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -589,19 +589,7 @@ export default function LeadDetails() {
                     <h3 className="text-sm font-semibold text-gray-900 mb-4">
                       Signed Contract/Agreement
                     </h3>
-                    <div className="bg-gray-50/50 rounded-lg p-4 flex items-center gap-4">
-                      <div className="w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center">
-                        <FileText className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-gray-900">
-                          Signed contact/Agreement
-                        </p>
-                        <p className="text-xs text-gray-500 mt-1">
-                          Signed on: N/A
-                        </p>
-                      </div>
-                    </div>
+                    <LeadAgreementSummary leadId={leadId} />
                   </div>
                 </div>
               </div>
