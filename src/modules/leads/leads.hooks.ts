@@ -3,6 +3,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSocket } from "@/utils/socketContextProvider";
 import { apiClient } from "@/modules/auth/auth.api";
 import {
+  getLeadAgreementProvider,
+  sendContractProvider,
+  resendContractProvider,
+  remindContractProvider,
+  voidContractProvider,
+  uploadLeadAgreementProvider,
+  type ContractSignatureStatus,
+  type SendContractPayload,
   getLeadsProvider,
   getCustomerLeadsProvider,
   importLeadsProvider,
@@ -861,4 +869,59 @@ export function useCallDetailQuery(callSessionId?: string) {
   });
 }
 
+const OPEN_CONTRACT_STATUSES = new Set<ContractSignatureStatus>(["sent", "delivered", "viewed"]);
+const CONTRACT_POLL_MS = 45_000;
 
+export function isContractOpen(status?: ContractSignatureStatus) {
+  return Boolean(status && OPEN_CONTRACT_STATUSES.has(status));
+}
+
+export function useLeadAgreementQuery(leadId: string | undefined) {
+  return useQuery({
+    queryKey: ["leads", "agreement", leadId],
+    queryFn: () => getLeadAgreementProvider(leadId!),
+    enabled: Boolean(leadId),
+    // The API refreshes open envelopes from DocuSign on every GET, so poll while one is out.
+    refetchInterval: (query) =>
+      isContractOpen(query.state.data?.data?.signature?.status) ? CONTRACT_POLL_MS : false,
+    refetchOnWindowFocus: true,
+  });
+}
+
+function useContractMutation<TVars>(
+  mutationFn: (vars: TVars & { leadId: string }) => Promise<unknown>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: (_data, { leadId }) => {
+      void queryClient.invalidateQueries({ queryKey: ["leads", "agreement", leadId] });
+      // Lead documents change once a contract is signed.
+      void queryClient.invalidateQueries({ queryKey: ["leads", "detail", leadId] });
+      void queryClient.invalidateQueries({ queryKey: ["lead", "documents", leadId] });
+    },
+  });
+}
+
+export function useSendContractMutation() {
+  return useContractMutation<{ payload: SendContractPayload; resend?: boolean }>(
+    ({ leadId, payload, resend }) =>
+      resend ? resendContractProvider(leadId, payload) : sendContractProvider(leadId, payload),
+  );
+}
+
+export function useRemindContractMutation() {
+  return useContractMutation<object>(({ leadId }) => remindContractProvider(leadId));
+}
+
+export function useVoidContractMutation() {
+  return useContractMutation<{ reason: string }>(({ leadId, reason }) =>
+    voidContractProvider(leadId, reason),
+  );
+}
+
+export function useUploadLeadAgreementMutation() {
+  return useContractMutation<{ url: string; name: string }>(({ leadId, url, name }) =>
+    uploadLeadAgreementProvider(leadId, { url, name }),
+  );
+}
