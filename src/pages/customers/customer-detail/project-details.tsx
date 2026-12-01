@@ -7,7 +7,6 @@ import {
   Mail,
   Phone,
   User,
-  FileText,
   DollarSign,
   Briefcase,
   Loader2,
@@ -44,6 +43,7 @@ import {
 
 import UploadBomFileDialog from "@/plant/components/UploadBomFileDialog";
 import UploadDrawingsModal from "@/plant/components/UploadDrawingsModal";
+import LeadAgreementSummary from "@/components/leads/contract/lead-agreement-summary";
 
 const quickActionButtons1 = [
   { label: "View Invoices", path: "project-invoices" },
@@ -55,7 +55,7 @@ const quickActionButtons1 = [
 const quickActionButtons2 = [
   { label: "Material Delivery", path: "material-delivery" },
   { label: "View Quotation", path: "project-quotation" },
-  { label: "View Agreement", path: "/customers/contracts/1" },
+  { label: "View Agreement", path: "/leads/:leadId/agreement" },
   { label: "View Shipper Files", path: "project-shipper-files" },
 ];
 
@@ -229,7 +229,9 @@ export default function ProjectDetailsPage() {
               variant="default"
               className="bg-[#1D51A4] hover:bg-[#1D51A4]/90 text-white rounded-[6px] shadow-sm"
               onClick={() => {
-                const target = btn.path.startsWith("/") ? btn.path : `${basePath}/${btn.path}/${leadId}`;
+                const target = btn.path.startsWith("/")
+                  ? btn.path.replace(":leadId", leadId)
+                  : `${basePath}/${btn.path}/${leadId}`;
                 navigate(target, {
                   state: { from: location.pathname + location.search },
                 });
@@ -437,19 +439,7 @@ export default function ProjectDetailsPage() {
               <h3 className="text-[14px] font-semibold text-slate-800">
                 Signed Contract/Agreement
               </h3>
-              <div className="bg-[#F8FAFC] rounded-[8px] p-4 flex items-start gap-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#DCFCE7] text-[#16A34A] shrink-0">
-                  <FileText className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-[14px] font-medium text-slate-800">
-                    Signed contract/Agreement
-                  </p>
-                  <p className="text-[13px] text-slate-500 mt-1">
-                    Status: {project?.isTerminated ? "Terminated" : "Active"}
-                  </p>
-                </div>
-              </div>
+              <LeadAgreementSummary leadId={leadId || undefined} />
             </div>
           </div>
         </CardFooter>
