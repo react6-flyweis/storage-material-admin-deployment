@@ -1361,3 +1361,153 @@ export async function getCallDetailProvider(
   );
   return response.data;
 }
+
+// ---- Agreement & DocuSign contract signing ----
+
+export type LeadAgreement = {
+  _id: string;
+  url: string;
+  fileName: string;
+  name: string;
+  type: string;
+  uploadedAt: string;
+  uploadedBy: {
+    _id: string;
+    name: string;
+    email: string;
+    role: string;
+  };
+};
+
+export type LeadAgreementResponseData = {
+  leadId: string;
+  customerId: string;
+  projectName: string;
+  jobId: string;
+  projectId: string;
+  agreement: LeadAgreement | null;
+  agreementUploadedAt: string | null;
+  /** DocuSign state. Missing on older API builds. */
+  signature?: ContractSignature;
+};
+
+export type ContractSignatureStatus =
+  | "not_sent"
+  | "sent"
+  | "delivered"
+  | "viewed"
+  | "completed"
+  | "declined"
+  | "voided"
+  | "expired";
+
+export type ContractSigner = {
+  role: "customer" | "company";
+  name: string;
+  email: string;
+  recipientId?: string;
+  status?: string;
+};
+
+export type ContractSignature = {
+  envelopeId?: string;
+  status: ContractSignatureStatus;
+  statusLabel: string;
+  signerName: string;
+  signerEmail: string;
+  ccEmails?: string[];
+  companySignerName?: string;
+  companySignerEmail?: string;
+  message?: string;
+  signers?: ContractSigner[];
+  documentName: string;
+  sentAt?: string | null;
+  deliveredAt?: string | null;
+  viewedAt?: string | null;
+  completedAt?: string | null;
+  declinedAt?: string | null;
+  voidedAt?: string | null;
+  declineReason?: string;
+  voidReason?: string;
+  signedPdfUrl: string;
+  updatedAt?: string;
+  canSend: boolean;
+  canRemind: boolean;
+  canVoid: boolean;
+  canDownload: boolean;
+};
+
+export type ContractSignatureResponse = {
+  success: boolean;
+  message: string;
+  data: { signature: ContractSignature };
+};
+
+export type SendContractPayload = {
+  signerName: string;
+  signerEmail: string;
+  message?: string;
+  cc?: string[];
+  companySigner?: { name: string; email: string };
+};
+
+const contractPath = (leadId: string) =>
+  `/api/admin/leads/${encodeURIComponent(leadId)}/contract`;
+
+export async function sendContractProvider(leadId: string, payload: SendContractPayload) {
+  const response = await apiClient.post<ContractSignatureResponse>(
+    `${contractPath(leadId)}/send`,
+    payload,
+  );
+  return response.data;
+}
+
+/** Open envelope: updates the signer and re-sends. Otherwise starts a new envelope. */
+export async function resendContractProvider(leadId: string, payload: SendContractPayload) {
+  const response = await apiClient.post<ContractSignatureResponse>(
+    `${contractPath(leadId)}/resend`,
+    payload,
+  );
+  return response.data;
+}
+
+export async function remindContractProvider(leadId: string) {
+  const response = await apiClient.post<ContractSignatureResponse>(
+    `${contractPath(leadId)}/remind`,
+  );
+  return response.data;
+}
+
+export async function voidContractProvider(leadId: string, reason: string) {
+  const response = await apiClient.post<ContractSignatureResponse>(
+    `${contractPath(leadId)}/void`,
+    { reason },
+  );
+  return response.data;
+}
+
+export type LeadAgreementResponse = {
+  success: boolean;
+  message: string;
+  data: LeadAgreementResponseData;
+};
+
+export async function getLeadAgreementProvider(leadId: string) {
+  const response = await apiClient.get<LeadAgreementResponse>(
+    `/api/admin/leads/${leadId}/agreement`,
+  );
+
+  return response.data;
+}
+
+/** Manual fallback: attach a signed agreement already uploaded to S3. */
+export async function uploadLeadAgreementProvider(
+  leadId: string,
+  payload: { url: string; name: string },
+) {
+  const response = await apiClient.post<{ success: boolean; message: string }>(
+    `/api/upload/leads/${encodeURIComponent(leadId)}/agreement`,
+    payload,
+  );
+  return response.data;
+}
