@@ -51,6 +51,9 @@ import {
   getLeadCallsProvider,
   getCallDetailProvider,
   type TranscriptChannel,
+  updateLeadCustomerNameProvider,
+  type UpdateLeadCustomerNamePayload,
+  aiTakeoverProvider,
 } from "./leads.api";
 
 export type {
@@ -477,6 +480,33 @@ export function useUpdateLeadTemperatureMutation() {
         void queryClient.invalidateQueries({ queryKey: ["lead", "detail", variables.leadId] });
       }
     },
+  });
+}
+
+/** Refresh every view that shows this lead's customer name, temperature or chat ownership. */
+function invalidateLeadViews(queryClient: ReturnType<typeof useQueryClient>, leadId: string) {
+  void queryClient.invalidateQueries({ queryKey: ["leads"] });
+  void queryClient.invalidateQueries({ queryKey: ["lead", "detail", leadId] });
+  void queryClient.invalidateQueries({ queryKey: ["admin", "leads", "chat-status", leadId] });
+  void queryClient.invalidateQueries({ queryKey: ["followups"] });
+}
+
+export function useUpdateLeadCustomerNameMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ leadId, ...payload }: { leadId: string } & UpdateLeadCustomerNamePayload) =>
+      updateLeadCustomerNameProvider(leadId, payload),
+    onSuccess: (_, { leadId }) => invalidateLeadViews(queryClient, leadId),
+  });
+}
+
+/** Take the thread over from Sam: AI stops replying and the lead is marked hot by default. */
+export function useAiTakeoverMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ leadId, markHot }: { leadId: string; markHot?: boolean }) =>
+      aiTakeoverProvider(leadId, markHot === undefined ? undefined : { markHot }),
+    onSuccess: (_, { leadId }) => invalidateLeadViews(queryClient, leadId),
   });
 }
 
