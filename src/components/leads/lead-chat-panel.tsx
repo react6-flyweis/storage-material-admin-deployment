@@ -19,6 +19,9 @@ import ChannelBadge from "@/components/leads/channel-badge";
 import EditCustomerNameDialog from "@/components/leads/edit-customer-name-dialog";
 import AiTakeoverDialog from "@/components/leads/ai-takeover-dialog";
 import SuccessDialog from "@/components/success-dialog";
+import ChatAttachments from "@/components/leads/chat-attachments";
+import { getMessageBodyText } from "@/lib/chat-message-body";
+import LinkifiedText from "@/components/leads/linkified-text";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
   getCustomerFullName,
@@ -558,6 +561,9 @@ export default function LeadChatPanel({
             {messages.map((m, index) => {
               const isYou = m.senderType === "admin" || m.senderType === "sales";
               const isBot = m.senderType === "ai";
+              const attachments = m.attachments ?? [];
+              const bodyText = getMessageBodyText(m.content, attachments);
+              const tone = isYou ? "onDark" : "onLight";
               const senderLabel = isBot
                 ? `${m.senderName || "Assistant"} • `
                 : isYou && m.senderName
@@ -586,7 +592,14 @@ export default function LeadChatPanel({
                             : "bg-gray-100 text-gray-900 rounded-bl-sm"
                       }`}
                     >
-                      {m.content}
+                      {attachments.length > 0 && (
+                        <ChatAttachments attachments={attachments} tone={tone} />
+                      )}
+                      {bodyText && (
+                        <div className={attachments.length > 0 ? "mt-2" : undefined}>
+                          <LinkifiedText text={bodyText} links={m.links} tone={tone} />
+                        </div>
+                      )}
                     </div>
                     <div
                       className={`flex items-center gap-1.5 text-xs text-gray-400 ${
