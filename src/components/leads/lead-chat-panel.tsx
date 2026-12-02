@@ -144,11 +144,20 @@ function messageKey(m: ChatMessage) {
   return m._id || `${m.createdAt}|${m.senderType}|${m.content}`;
 }
 
+/** Older rows (and some socket payloads) omit attachments / links: default both to []. */
+function normalizeMessage(m: ChatMessage): ChatMessage {
+  return {
+    ...m,
+    attachments: Array.isArray(m.attachments) ? m.attachments : [],
+    links: Array.isArray(m.links) ? m.links : [],
+  };
+}
+
 /** Merge lists, de-duplicating by id (later lists win), oldest first. */
 function mergeMessages(...lists: ChatMessage[][]) {
   const byKey = new Map<string, ChatMessage>();
   for (const list of lists) {
-    for (const m of list) byKey.set(messageKey(m), m);
+    for (const m of list) byKey.set(messageKey(m), normalizeMessage(m));
   }
   return sortByCreatedAt(Array.from(byKey.values()));
 }
