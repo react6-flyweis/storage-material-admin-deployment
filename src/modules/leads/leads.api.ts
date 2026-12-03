@@ -509,6 +509,15 @@ export async function getLeadDetailProvider(leadId: string) {
   return response.data;
 }
 
+/** Media on a chat message (Messenger inbound). */
+export type ChatAttachment = {
+  type: "image" | "video" | "audio" | "file";
+  /** S3 public URL when AWS is configured; otherwise a short-lived Facebook CDN URL. */
+  url: string;
+  title?: string;
+  mimeType?: string;
+};
+
 export type ChatMessage = {
   _id: string;
   leadId: string;
@@ -528,6 +537,10 @@ export type ChatMessage = {
   sourceLabel?: "Website" | "Facebook" | "Phone" | "Meta lead ad" | string;
   callSessionId?: string | null;
   channel?: string | null;
+  /** Images / files / video the customer sent. Missing on older rows — treat as []. */
+  attachments?: ChatAttachment[];
+  /** http(s) URLs the server parsed out of `content`. Missing on older rows — treat as []. */
+  links?: string[];
 };
 
 export type ChatStatusData = {
