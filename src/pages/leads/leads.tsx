@@ -31,6 +31,7 @@ import ImportLeadsDialog from "@/components/leads/import-leads-dialog";
 import BuildingTypeSelector from "@/components/leads/building-type-selector";
 import BusinessUnitSelector from "@/components/leads/business-unit-selector";
 import ScoreRangeFilter from "@/components/leads/score-range-filter";
+import ScoreGuideButton from "@/components/leads/score-guide-button";
 import { scoreRangeToParams, type ScoreRange } from "@/modules/leads/score-range";
 import { formatBusinessUnit } from "@/modules/leads/business-unit";
 import { Button } from "@/components/ui/button";
@@ -615,14 +616,17 @@ export default function LeadsPage() {
                   </SelectContent>
                 </Select>
 
-                <ScoreRangeFilter
-                  value={scoreRange}
-                  onChange={(val) => {
-                    setScoreRange(val);
-                    setPage(1);
-                  }}
-                  triggerClassName="w-full sm:w-40 bg-white"
-                />
+                <div className="flex w-full items-center gap-1 sm:w-auto">
+                  <ScoreRangeFilter
+                    value={scoreRange}
+                    onChange={(val) => {
+                      setScoreRange(val);
+                      setPage(1);
+                    }}
+                    triggerClassName="flex-1 sm:w-40 sm:flex-none bg-white"
+                  />
+                  <ScoreGuideButton />
+                </div>
               </>
             )}
 
