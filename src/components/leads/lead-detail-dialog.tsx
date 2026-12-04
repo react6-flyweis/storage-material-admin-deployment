@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { getScoreTone } from "@/modules/leads/score-range";
 import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
@@ -548,19 +549,9 @@ export default function LeadDetailDialog({
     "Delivered",
   ];
 
-  const getScoreFillColorClass = (score: number) => {
-    if (score < 30) return "bg-blue-500";
-    if (score < 50) return "bg-green-500";
-    if (score < 80) return "bg-amber-500";
-    return "bg-red-500";
-  };
+  const getScoreFillColorClass = (score: number) => getScoreTone(score).bar;
 
-  const getScoreTextColorClass = (score: number) => {
-    if (score < 30) return "text-blue-700";
-    if (score < 50) return "text-green-700";
-    if (score < 80) return "text-amber-700";
-    return "text-red-700";
-  };
+  const getScoreTextColorClass = (score: number) => getScoreTone(score).text;
 
   const getScoreTag = (score: number) => {
     if (score < 30) return "COLD";
