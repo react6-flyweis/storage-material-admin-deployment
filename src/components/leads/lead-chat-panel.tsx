@@ -19,6 +19,9 @@ import ChannelBadge from "@/components/leads/channel-badge";
 import EditCustomerNameDialog from "@/components/leads/edit-customer-name-dialog";
 import AiTakeoverDialog from "@/components/leads/ai-takeover-dialog";
 import SuccessDialog from "@/components/success-dialog";
+import ChatAttachments from "@/components/leads/chat-attachments";
+import { getMessageBodyText } from "@/lib/chat-message-body";
+import LinkifiedText from "@/components/leads/linkified-text";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
   getCustomerFullName,
@@ -144,11 +147,20 @@ function messageKey(m: ChatMessage) {
   return m._id || `${m.createdAt}|${m.senderType}|${m.content}`;
 }
 
+/** Older rows (and some socket payloads) omit attachments / links: default both to []. */
+function normalizeMessage(m: ChatMessage): ChatMessage {
+  return {
+    ...m,
+    attachments: Array.isArray(m.attachments) ? m.attachments : [],
+    links: Array.isArray(m.links) ? m.links : [],
+  };
+}
+
 /** Merge lists, de-duplicating by id (later lists win), oldest first. */
 function mergeMessages(...lists: ChatMessage[][]) {
   const byKey = new Map<string, ChatMessage>();
   for (const list of lists) {
-    for (const m of list) byKey.set(messageKey(m), m);
+    for (const m of list) byKey.set(messageKey(m), normalizeMessage(m));
   }
   return sortByCreatedAt(Array.from(byKey.values()));
 }
@@ -549,6 +561,9 @@ export default function LeadChatPanel({
             {messages.map((m, index) => {
               const isYou = m.senderType === "admin" || m.senderType === "sales";
               const isBot = m.senderType === "ai";
+              const attachments = m.attachments ?? [];
+              const bodyText = getMessageBodyText(m.content, attachments);
+              const tone = isYou ? "onDark" : "onLight";
               const senderLabel = isBot
                 ? `${m.senderName || "Assistant"} • `
                 : isYou && m.senderName
@@ -577,7 +592,14 @@ export default function LeadChatPanel({
                             : "bg-gray-100 text-gray-900 rounded-bl-sm"
                       }`}
                     >
-                      {m.content}
+                      {attachments.length > 0 && (
+                        <ChatAttachments attachments={attachments} tone={tone} />
+                      )}
+                      {bodyText && (
+                        <div className={attachments.length > 0 ? "mt-2" : undefined}>
+                          <LinkifiedText text={bodyText} links={m.links} tone={tone} />
+                        </div>
+                      )}
                     </div>
                     <div
                       className={`flex items-center gap-1.5 text-xs text-gray-400 ${

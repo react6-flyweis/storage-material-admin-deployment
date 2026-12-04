@@ -512,7 +512,7 @@ export function useAiTakeoverMutation() {
 
 export function useExportLeadsMutation() {
   return useMutation({
-    mutationFn: () => exportLeadsProvider(),
+    mutationFn: (filters?: Record<string, unknown>) => exportLeadsProvider(filters),
   });
 }
 
