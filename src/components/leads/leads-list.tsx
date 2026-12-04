@@ -76,7 +76,11 @@ interface LeadsListProps {
 
 const getScoreColorClass = (score: number) => getScoreTone(score).bar;
 
-const getScoreTextColorClass = (score: number) => getScoreTone(score).text;
+// From 80 the fill runs under the number, so centre it in white on the fill.
+const getScoreTextColorClass = (score: number) =>
+  score >= 80
+    ? "left-1/2 -translate-x-1/2 text-white"
+    : `right-3 ${getScoreTone(score).text}`;
 
 export default function LeadsList({
   leads,
@@ -255,7 +259,7 @@ export default function LeadsList({
                         />
                         <span
                           className={cn(
-                            "absolute right-3 text-[11px] font-bold",
+                            "absolute text-[11px] font-bold",
                             getScoreTextColorClass(lead.score),
                           )}
                         >
