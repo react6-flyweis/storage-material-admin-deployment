@@ -152,23 +152,6 @@ export default function LeadsPage() {
     setPage(1);
   };
 
-  const handleExport = () => {
-    exportMutation.mutate(undefined, {
-      onSuccess: (res) => {
-        if (res?.data?.fileUrl) {
-          window.open(res.data.fileUrl, "_blank");
-          toast.success("Export successful!");
-        } else {
-          toast.error("Export failed: No file URL returned");
-        }
-      },
-      onError: (err: unknown) => {
-        const error = err as { response?: { data?: { message?: string } } };
-        toast.error(error?.response?.data?.message || "Failed to export leads");
-      },
-    });
-  };
-
   const dateRangeObj = useMemo(() => {
     const formatDate = (d: Date) => {
       const yyyy = d.getFullYear();
@@ -263,6 +246,27 @@ export default function LeadsPage() {
 
   const { data: leadsResponse, isLoading: isLeadsLoading } =
     useAdminLeadsQuery(apiFilters, { enabled: !isArchived });
+
+  const handleExport = () => {
+    // Export the same rows the list shows, without pagination.
+    const exportFilters = { ...apiFilters };
+    delete exportFilters.page;
+    delete exportFilters.limit;
+    exportMutation.mutate(exportFilters, {
+      onSuccess: (res) => {
+        if (res?.data?.fileUrl) {
+          window.open(res.data.fileUrl, "_blank");
+          toast.success("Export successful!");
+        } else {
+          toast.error("Export failed: No file URL returned");
+        }
+      },
+      onError: (err: unknown) => {
+        const error = err as { response?: { data?: { message?: string } } };
+        toast.error(error?.response?.data?.message || "Failed to export leads");
+      },
+    });
+  };
 
   const archivedParams = useMemo(() => {
     const params: GetArchivedLeadsParams = {

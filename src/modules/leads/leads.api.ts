@@ -758,8 +758,10 @@ export type ExportLeadsResponse = {
   };
 };
 
-export async function exportLeadsProvider() {
-  const response = await apiClient.get<ExportLeadsResponse>("/api/admin/leads/export/excel");
+export async function exportLeadsProvider(filters?: Record<string, unknown>) {
+  const response = await apiClient.get<ExportLeadsResponse>("/api/admin/leads/export/excel", {
+    params: filters,
+  });
   return response.data;
 }
 
