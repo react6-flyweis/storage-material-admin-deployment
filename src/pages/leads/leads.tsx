@@ -614,6 +614,15 @@ export default function LeadsPage() {
                     ))}
                   </SelectContent>
                 </Select>
+
+                <ScoreRangeFilter
+                  value={scoreRange}
+                  onChange={(val) => {
+                    setScoreRange(val);
+                    setPage(1);
+                  }}
+                  triggerClassName="w-full sm:w-40 bg-white"
+                />
               </>
             )}
 
@@ -628,17 +637,6 @@ export default function LeadsPage() {
             )}
           </div>
         </div>
-
-        {!isArchived && (
-          <ScoreRangeFilter
-            value={scoreRange}
-            onChange={(val) => {
-              setScoreRange(val);
-              setPage(1);
-            }}
-            className="-mt-4 lg:justify-end"
-          />
-        )}
 
         {/* Table & Pagination */}
         <LeadsList
