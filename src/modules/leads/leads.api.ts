@@ -1,4 +1,5 @@
 import { apiClient } from "@/modules/auth/auth.api";
+import type { LeadListFilters } from "./score-range";
 import type { InstallAddress } from "@/types/address.types";
 export type { InstallAddress } from "@/types/address.types";
 
@@ -151,6 +152,7 @@ export type AdminLeadsData = {
   total: number;
   page: number;
   limit: number;
+  listFilters?: LeadListFilters;
 };
 
 export type LeadsStatsResponse = {
