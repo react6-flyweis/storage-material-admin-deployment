@@ -30,6 +30,8 @@ import { toast } from "sonner";
 import ImportLeadsDialog from "@/components/leads/import-leads-dialog";
 import BuildingTypeSelector from "@/components/leads/building-type-selector";
 import BusinessUnitSelector from "@/components/leads/business-unit-selector";
+import ScoreRangeFilter from "@/components/leads/score-range-filter";
+import { scoreRangeToParams, type ScoreRange } from "@/modules/leads/score-range";
 import { formatBusinessUnit } from "@/modules/leads/business-unit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -99,6 +101,7 @@ export default function LeadsPage() {
   const [projectValue, setProjectValue] = useState("all");
   const [assignments, setAssignments] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [scoreRange, setScoreRange] = useState<ScoreRange | null>(null);
   const [period, setPeriod] = useState<Period>("All Time");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
@@ -133,6 +136,7 @@ export default function LeadsPage() {
       projectValue !== "all" ||
       assignments !== "all" ||
       statusFilter !== "all" ||
+      scoreRange !== null ||
       dateRange !== undefined;
 
   const handleClearFilters = () => {
@@ -142,26 +146,10 @@ export default function LeadsPage() {
     setProjectValue("all");
     setAssignments("all");
     setStatusFilter("all");
+    setScoreRange(null);
     setPeriod("All Time");
     setDateRange(undefined);
     setPage(1);
-  };
-
-  const handleExport = () => {
-    exportMutation.mutate(undefined, {
-      onSuccess: (res) => {
-        if (res?.data?.fileUrl) {
-          window.open(res.data.fileUrl, "_blank");
-          toast.success("Export successful!");
-        } else {
-          toast.error("Export failed: No file URL returned");
-        }
-      },
-      onError: (err: unknown) => {
-        const error = err as { response?: { data?: { message?: string } } };
-        toast.error(error?.response?.data?.message || "Failed to export leads");
-      },
-    });
   };
 
   const dateRangeObj = useMemo(() => {
@@ -251,11 +239,34 @@ export default function LeadsPage() {
       f.lifecycleStatus = statusFilter;
     }
 
+    Object.assign(f, scoreRangeToParams(scoreRange));
+
     return f;
-  }, [page, limit, dateRangeObj, debouncedSearch, buildingType, businessUnit, projectValue, assignments, statusFilter]);
+  }, [page, limit, dateRangeObj, debouncedSearch, buildingType, businessUnit, projectValue, assignments, statusFilter, scoreRange]);
 
   const { data: leadsResponse, isLoading: isLeadsLoading } =
     useAdminLeadsQuery(apiFilters, { enabled: !isArchived });
+
+  const handleExport = () => {
+    // Export the same rows the list shows, without pagination.
+    const exportFilters = { ...apiFilters };
+    delete exportFilters.page;
+    delete exportFilters.limit;
+    exportMutation.mutate(exportFilters, {
+      onSuccess: (res) => {
+        if (res?.data?.fileUrl) {
+          window.open(res.data.fileUrl, "_blank");
+          toast.success("Export successful!");
+        } else {
+          toast.error("Export failed: No file URL returned");
+        }
+      },
+      onError: (err: unknown) => {
+        const error = err as { response?: { data?: { message?: string } } };
+        toast.error(error?.response?.data?.message || "Failed to export leads");
+      },
+    });
+  };
 
   const archivedParams = useMemo(() => {
     const params: GetArchivedLeadsParams = {
@@ -617,6 +628,17 @@ export default function LeadsPage() {
             )}
           </div>
         </div>
+
+        {!isArchived && (
+          <ScoreRangeFilter
+            value={scoreRange}
+            onChange={(val) => {
+              setScoreRange(val);
+              setPage(1);
+            }}
+            className="-mt-4 lg:justify-end"
+          />
+        )}
 
         {/* Table & Pagination */}
         <LeadsList
