@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Paperclip, Send } from "lucide-react";
+import { Bot, Loader2, Paperclip, Pencil, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { useSocket } from "@/utils/socketContextProvider";
-import { useChatHistoryQuery } from "@/modules/leads/leads.hooks";
+import { useAiTakeoverMutation, useChatHistoryQuery } from "@/modules/leads/leads.hooks";
 import {
   getLeadChatStatusProvider,
   getLeadTranscriptsProvider,
@@ -16,9 +16,19 @@ import {
 } from "@/modules/leads/leads.api";
 import ChatDropOffDialog from "@/components/leads/chat-dropoff-dialog";
 import ChannelBadge from "@/components/leads/channel-badge";
+import EditCustomerNameDialog from "@/components/leads/edit-customer-name-dialog";
+import AiTakeoverDialog from "@/components/leads/ai-takeover-dialog";
+import SuccessDialog from "@/components/success-dialog";
+import ChatAttachments from "@/components/leads/chat-attachments";
+import { getMessageBodyText } from "@/lib/chat-message-body";
+import LinkifiedText from "@/components/leads/linkified-text";
+import { getApiErrorMessage } from "@/lib/api-error";
 import {
+  getCustomerFullName,
   getMessageSource,
   getMessageSourceLabel,
+  isMetaLeadAdLead,
+  isPlaceholderName,
   resolveChatChannel,
 } from "@/lib/chat-source";
 
@@ -29,6 +39,8 @@ import {
  * - Joins the lead room on the /admin socket, shows history and live messages.
  * - Every bubble shows where it was sent (Website / Facebook / Phone) from `sourceLabel`.
  * - Staff replies always go through `sales_message`; the backend delivers to Messenger.
+ * - Shows who owns the thread (Sam / staff) and lets staff take over from Sam.
+ * - Lets staff edit the customer's name (Messenger leads often arrive without one).
  */
 
 export type LeadChatPanelProps = {
@@ -36,7 +48,11 @@ export type LeadChatPanelProps = {
   leadId: string;
   /** Display id shown under the title (job id). */
   displayId?: string;
+  /** Full customer name; used when first/last name are not passed separately. */
   customerName?: string;
+  /** Pre-fill for the Edit name dialog. Falls back to splitting `customerName`. */
+  customerFirstName?: string | null;
+  customerLastName?: string | null;
   /** lead.source when known — fallback for the channel until chat-status loads. */
   leadSource?: string | null;
   /** Set false while a surrounding dialog is closed to avoid fetching / joining. */
@@ -51,6 +67,9 @@ export type LeadChatPanelProps = {
 type ChatStatusSocketPayload = Partial<ChatStatusData> & {
   leadId?: string;
   leadIsOnline?: boolean;
+  /** staff_chat_active: who took the thread over. */
+  intervenedBy?: string;
+  staffName?: string;
 };
 
 type CustomerOnlineStatusPayload = {
@@ -128,11 +147,20 @@ function messageKey(m: ChatMessage) {
   return m._id || `${m.createdAt}|${m.senderType}|${m.content}`;
 }
 
+/** Older rows (and some socket payloads) omit attachments / links: default both to []. */
+function normalizeMessage(m: ChatMessage): ChatMessage {
+  return {
+    ...m,
+    attachments: Array.isArray(m.attachments) ? m.attachments : [],
+    links: Array.isArray(m.links) ? m.links : [],
+  };
+}
+
 /** Merge lists, de-duplicating by id (later lists win), oldest first. */
 function mergeMessages(...lists: ChatMessage[][]) {
   const byKey = new Map<string, ChatMessage>();
   for (const list of lists) {
-    for (const m of list) byKey.set(messageKey(m), m);
+    for (const m of list) byKey.set(messageKey(m), normalizeMessage(m));
   }
   return sortByCreatedAt(Array.from(byKey.values()));
 }
@@ -141,6 +169,8 @@ export default function LeadChatPanel({
   leadId,
   displayId,
   customerName,
+  customerFirstName,
+  customerLastName,
   leadSource,
   enabled = true,
   titleAs: TitleTag = "h3",
@@ -184,12 +214,48 @@ export default function LeadChatPanel({
   const [lastSeenAt, setLastSeenAt] = useState<string | null>(null);
   const [statusChannel, setStatusChannel] = useState<string | null>(null);
   const [canStaffSend, setCanStaffSend] = useState<boolean | null>(null);
+  // Sam (AI) state — null = unknown until chat-status loads.
+  const [isAiActive, setIsAiActive] = useState<boolean | null>(null);
+  const [isChatEnded, setIsChatEnded] = useState(false);
+  const [isTakeoverDialogOpen, setIsTakeoverDialogOpen] = useState(false);
+  const [takeoverError, setTakeoverError] = useState<string | null>(null);
+  const [takeoverSuccess, setTakeoverSuccess] = useState<{ markedHot: boolean } | null>(null);
+  const [isEditNameOpen, setIsEditNameOpen] = useState(false);
+  // Name saved from this panel, shown until the parent refetches the lead.
+  const [savedName, setSavedName] = useState<{ firstName?: string; lastName?: string } | null>(
+    null,
+  );
+  const takeoverMutation = useAiTakeoverMutation();
+
+  // The same panel instance can be pointed at another lead — drop per-lead state.
+  const [prevLeadId, setPrevLeadId] = useState(leadId);
+  if (leadId !== prevLeadId) {
+    setPrevLeadId(leadId);
+    setIsAiActive(null);
+    setIsChatEnded(false);
+    setSavedName(null);
+  }
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const channel = resolveChatChannel(statusChannel, { source: leadSource });
   const isFacebook = channel === "facebook";
-  const name = customerName?.trim() || "Customer";
+  // Meta instant form lead: no live thread — the first message is the form summary.
+  const isMetaLead = isMetaLeadAdLead({ source: leadSource });
+
+  // Names like "Facebook" / "Unknown Customer" are placeholders, not real names.
+  const nameParts = useMemo(() => {
+    if (savedName) return savedName;
+    if (customerFirstName !== undefined || customerLastName !== undefined) {
+      return { firstName: customerFirstName ?? "", lastName: customerLastName ?? "" };
+    }
+    const full = isPlaceholderName(customerName) ? "" : (customerName ?? "").trim();
+    const [first = "", ...rest] = full.split(/\s+/);
+    return { firstName: first, lastName: rest.join(" ") };
+  }, [savedName, customerFirstName, customerLastName, customerName]);
+  const realName = getCustomerFullName(nameParts);
+  const hasRealName = realName.length > 0;
+  const name = realName || "Customer";
 
   const applyStatus = useCallback((status: ChatStatusSocketPayload) => {
     const online = status.isCustomerOnline ?? status.leadIsOnline;
@@ -198,6 +264,8 @@ export default function LeadChatPanel({
     if (typeof status.canStaffSend === "boolean") setCanStaffSend(status.canStaffSend);
     const seen = status.leadLastSeenAt ?? status.customerOnline?.lastSeenAt;
     if (seen !== undefined) setLastSeenAt(seen ?? null);
+    if (typeof status.isAiActive === "boolean") setIsAiActive(status.isAiActive);
+    if (typeof status.isChatEnded === "boolean") setIsChatEnded(status.isChatEnded);
   }, []);
 
   useEffect(() => {
@@ -259,6 +327,13 @@ export default function LeadChatPanel({
       applyStatus(status);
     };
 
+    // Fired on takeover (button or first staff message): Sam has stopped replying.
+    const onStaffChatActive = (status: ChatStatusSocketPayload) => {
+      if (status.leadId && status.leadId !== leadId) return;
+      applyStatus(status);
+      setIsAiActive(false);
+    };
+
     const onCustomerOnlineStatus = (payload: CustomerOnlineStatusPayload) => {
       if (payload.leadId !== leadId) return;
       const online = payload.leadIsOnline ?? payload.isOnline;
@@ -270,6 +345,7 @@ export default function LeadChatPanel({
     socket.on("customer_typing", onCustomerTyping);
     socket.on("error", onError);
     socket.on("chat_status", onChatStatus);
+    socket.on("staff_chat_active", onStaffChatActive);
     socket.on("customer_online_status", onCustomerOnlineStatus);
 
     return () => {
@@ -278,6 +354,7 @@ export default function LeadChatPanel({
       socket.off("customer_typing", onCustomerTyping);
       socket.off("error", onError);
       socket.off("chat_status", onChatStatus);
+      socket.off("staff_chat_active", onStaffChatActive);
       socket.off("customer_online_status", onCustomerOnlineStatus);
     };
   }, [isActive, socket, isConnected, leadId, applyStatus]);
@@ -291,18 +368,26 @@ export default function LeadChatPanel({
   // Website: the composer closes when the customer leaves the site.
   // Facebook: Messenger delivers replies while the customer is away, so only
   // lock when the backend says staff cannot send (e.g. chat ended).
-  const isComposerLocked = isFacebook
-    ? canStaffSend === false
-    : isCustomerOnline === false;
-  const lockedMessage = isFacebook
-    ? "Replies are disabled for this chat."
-    : "Customer is offline. Chat is closed.";
+  // Meta lead ad: locked unless the backend explicitly allows staff to send.
+  const isComposerLocked = isMetaLead
+    ? canStaffSend !== true
+    : isFacebook
+      ? canStaffSend === false
+      : isCustomerOnline === false;
+  const lockedMessage = isMetaLead
+    ? "This lead came from a Meta instant form — follow up by phone or email."
+    : isFacebook
+      ? "Replies are disabled for this chat."
+      : "Customer is offline. Chat is closed.";
   const showFacebookAwayHint =
-    isFacebook && !isComposerLocked && isCustomerOnline === false;
+    isFacebook && !isMetaLead && !isComposerLocked && isCustomerOnline === false;
 
   const presence = useMemo(() => {
     if (!isConnected) {
       return { dot: "bg-red-500", text: "Disconnected", tone: "text-red-500" };
+    }
+    if (isMetaLead) {
+      return { dot: "bg-gray-300", text: "Instant form lead", tone: "text-gray-500" };
     }
     if (isCustomerOnline) {
       return {
@@ -319,7 +404,30 @@ export default function LeadChatPanel({
       };
     }
     return { dot: "bg-gray-300", text: "Checking status…", tone: "text-gray-400" };
-  }, [isConnected, isCustomerOnline, isFacebook, lastSeenAt]);
+  }, [isConnected, isCustomerOnline, isFacebook, isMetaLead, lastSeenAt]);
+
+  // Meta instant-form leads have no live thread, so there is nothing to take over.
+  const canTakeOver = isAiActive === true && !isChatEnded && !isMetaLead;
+
+  const confirmTakeover = () => {
+    takeoverMutation.mutate(
+      { leadId },
+      {
+        onSuccess: (res) => {
+          if (res.data?.status) applyStatus(res.data.status);
+          setIsAiActive(false);
+          setIsTakeoverDialogOpen(false);
+          setTakeoverSuccess({ markedHot: res.data?.temperature === "hot" });
+        },
+        onError: (error) => {
+          const message = getApiErrorMessage(error, "Could not take over this chat.");
+          if (/chat has ended/i.test(message)) setIsChatEnded(true);
+          // Keep the confirm dialog open and show why it failed there.
+          setTakeoverError(message);
+        },
+      },
+    );
+  };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setInput(e.target.value);
@@ -357,9 +465,39 @@ export default function LeadChatPanel({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <TitleTag className="text-base font-semibold">Chat with {name}</TitleTag>
+                {hasRealName ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 text-gray-400 hover:text-gray-700"
+                    aria-label="Edit customer name"
+                    title="Edit customer name"
+                    onClick={() => setIsEditNameOpen(true)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-6 px-2 text-xs"
+                    onClick={() => setIsEditNameOpen(true)}
+                  >
+                    <Pencil className="h-3 w-3 mr-1" />
+                    Add name
+                  </Button>
+                )}
                 <ChannelBadge
-                  source={channel}
-                  label={isFacebook ? "Facebook Messenger" : "Website chat"}
+                  source={isMetaLead ? "facebook_lead_ad" : channel}
+                  label={
+                    isMetaLead
+                      ? "Meta lead ad"
+                      : isFacebook
+                        ? "Facebook Messenger"
+                        : "Website chat"
+                  }
                   size="sm"
                 />
               </div>
@@ -373,14 +511,33 @@ export default function LeadChatPanel({
             </div>
           </div>
 
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8 text-xs shrink-0"
-            onClick={() => setIsDropOffDialogOpen(true)}
-          >
-            Follow-up
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Only shown while Sam is replying; hidden once staff own the thread. */}
+            {canTakeOver ? (
+              <Button
+                size="sm"
+                className="h-8 text-xs bg-purple-600 hover:bg-purple-700 text-white"
+                disabled={takeoverMutation.isPending}
+                onClick={() => setIsTakeoverDialogOpen(true)}
+                title="Sam is replying to this customer. Take over to handle it yourself."
+              >
+                {takeoverMutation.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                ) : (
+                  <Bot className="h-3.5 w-3.5 mr-1" />
+                )}
+                {takeoverMutation.isPending ? "Taking over..." : "Sam is replying · Take over"}
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs"
+              onClick={() => setIsDropOffDialogOpen(true)}
+            >
+              Follow-up
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -404,6 +561,9 @@ export default function LeadChatPanel({
             {messages.map((m, index) => {
               const isYou = m.senderType === "admin" || m.senderType === "sales";
               const isBot = m.senderType === "ai";
+              const attachments = m.attachments ?? [];
+              const bodyText = getMessageBodyText(m.content, attachments);
+              const tone = isYou ? "onDark" : "onLight";
               const senderLabel = isBot
                 ? `${m.senderName || "Assistant"} • `
                 : isYou && m.senderName
@@ -432,7 +592,14 @@ export default function LeadChatPanel({
                             : "bg-gray-100 text-gray-900 rounded-bl-sm"
                       }`}
                     >
-                      {m.content}
+                      {attachments.length > 0 && (
+                        <ChatAttachments attachments={attachments} tone={tone} />
+                      )}
+                      {bodyText && (
+                        <div className={attachments.length > 0 ? "mt-2" : undefined}>
+                          <LinkifiedText text={bodyText} links={m.links} tone={tone} />
+                        </div>
+                      )}
                     </div>
                     <div
                       className={`flex items-center gap-1.5 text-xs text-gray-400 ${
@@ -524,6 +691,40 @@ export default function LeadChatPanel({
         onOpenChange={setIsDropOffDialogOpen}
         leadId={leadId}
         customerName={name}
+      />
+
+      <AiTakeoverDialog
+        open={isTakeoverDialogOpen}
+        onOpenChange={(next) => {
+          setIsTakeoverDialogOpen(next);
+          if (!next) setTakeoverError(null);
+        }}
+        error={takeoverError}
+        customerName={hasRealName ? name : undefined}
+        isPending={takeoverMutation.isPending}
+        onConfirm={confirmTakeover}
+      />
+
+      <SuccessDialog
+        open={takeoverSuccess !== null}
+        onClose={() => setTakeoverSuccess(null)}
+        title="You've Taken Over From Sam!"
+        description={
+          takeoverSuccess?.markedHot
+            ? "Sam has stopped replying and the lead is now marked Hot. Reply from the chat below."
+            : "Sam has stopped replying. Reply from the chat below."
+        }
+      />
+
+      <EditCustomerNameDialog
+        open={isEditNameOpen}
+        onOpenChange={setIsEditNameOpen}
+        leadId={leadId}
+        firstName={nameParts.firstName}
+        lastName={nameParts.lastName}
+        onSaved={(customer) =>
+          setSavedName({ firstName: customer.firstName ?? "", lastName: customer.lastName ?? "" })
+        }
       />
     </div>
   );

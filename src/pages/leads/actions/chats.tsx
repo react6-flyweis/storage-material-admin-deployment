@@ -42,7 +42,8 @@ export default function LeadChats() {
         <LeadChatPanel
           leadId={leadId}
           displayId={displayId}
-          customerName={customer?.firstName}
+          customerFirstName={customer?.firstName ?? ""}
+          customerLastName={customer?.lastName ?? ""}
           leadSource={lead?.source}
           className="bg-white rounded-xl border shadow-sm max-w-4xl mx-auto h-[calc(100vh-140px)]"
         />

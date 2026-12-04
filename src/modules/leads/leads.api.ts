@@ -1,4 +1,5 @@
 import { apiClient } from "@/modules/auth/auth.api";
+import type { LeadListFilters } from "./score-range";
 import type { InstallAddress } from "@/types/address.types";
 export type { InstallAddress } from "@/types/address.types";
 
@@ -151,6 +152,7 @@ export type AdminLeadsData = {
   total: number;
   page: number;
   limit: number;
+  listFilters?: LeadListFilters;
 };
 
 export type LeadsStatsResponse = {
@@ -359,6 +361,23 @@ export async function assignLeadSalesProvider(leadId: string, employeeId: string
   return response.data;
 }
 
+/** One answer from a Meta instant form (`name` = Meta field key). */
+export type MetaLeadAdField = {
+  name: string;
+  values: string[];
+};
+
+/** Stored Meta lead ad submission — present on detail when lead.source === "meta_lead_ads". */
+export type MetaLeadAd = {
+  leadgenId?: string;
+  formId?: string;
+  adId?: string;
+  adgroupId?: string;
+  pageId?: string;
+  submittedAt?: string | null;
+  fieldData?: MetaLeadAdField[];
+};
+
 export type GetLeadDetailResponse = {
   success: boolean;
   message: string;
@@ -480,6 +499,8 @@ export type GetLeadDetailResponse = {
     recentMessages?: any[];
     leadNotes?: any[];
     shipments?: any[];
+    /** Meta instant form answers; null for non-Meta leads (or legacy / failed ingest). */
+    metaLeadAd?: MetaLeadAd | null;
   };
 };
 
@@ -489,6 +510,15 @@ export async function getLeadDetailProvider(leadId: string) {
   );
   return response.data;
 }
+
+/** Media on a chat message (Messenger inbound). */
+export type ChatAttachment = {
+  type: "image" | "video" | "audio" | "file";
+  /** S3 public URL when AWS is configured; otherwise a short-lived Facebook CDN URL. */
+  url: string;
+  title?: string;
+  mimeType?: string;
+};
 
 export type ChatMessage = {
   _id: string;
@@ -501,14 +531,18 @@ export type ChatMessage = {
   isRead?: boolean;
   createdAt: string;
   updatedAt?: string;
-  /** Storage enum: website widget, Facebook Messenger or phone call. */
-  origin?: "chat" | "messenger" | "call";
+  /** Storage enum: website widget, Facebook Messenger, phone call or Meta lead ad form. */
+  origin?: "chat" | "messenger" | "call" | "meta_lead";
   /** UI channel id. */
-  source?: "website" | "facebook" | "phone";
-  /** Human label for the bubble: "Website" | "Facebook" | "Phone". */
-  sourceLabel?: "Website" | "Facebook" | "Phone" | string;
+  source?: "website" | "facebook" | "phone" | "facebook_lead_ad";
+  /** Human label for the bubble: "Website" | "Facebook" | "Phone" | "Meta lead ad". */
+  sourceLabel?: "Website" | "Facebook" | "Phone" | "Meta lead ad" | string;
   callSessionId?: string | null;
   channel?: string | null;
+  /** Images / files / video the customer sent. Missing on older rows — treat as []. */
+  attachments?: ChatAttachment[];
+  /** http(s) URLs the server parsed out of `content`. Missing on older rows — treat as []. */
+  links?: string[];
 };
 
 export type ChatStatusData = {
@@ -542,6 +576,63 @@ export type ChatStatusResponse = {
 export async function getLeadChatStatusProvider(leadId: string) {
   const response = await apiClient.get<ChatStatusResponse>(
     `/api/admin/leads/${encodeURIComponent(leadId)}/chat-status`
+  );
+  return response.data;
+}
+
+/** Send only the fields that change. `lastName: ""` clears the last name. */
+export type UpdateLeadCustomerNamePayload = {
+  firstName?: string;
+  lastName?: string;
+};
+
+export type UpdateLeadCustomerNameResponse = {
+  success: boolean;
+  message?: string;
+  data: {
+    leadId: string;
+    customer: {
+      _id: string;
+      customerId?: string;
+      firstName?: string;
+      lastName?: string;
+      source?: string;
+    };
+  };
+};
+
+/** Edit the customer's name from a lead (Messenger leads often arrive without one). */
+export async function updateLeadCustomerNameProvider(
+  leadId: string,
+  payload: UpdateLeadCustomerNamePayload,
+) {
+  const response = await apiClient.put<UpdateLeadCustomerNameResponse>(
+    `/api/admin/leads/${encodeURIComponent(leadId)}/customer-name`,
+    payload
+  );
+  return response.data;
+}
+
+export type AiTakeoverResponse = {
+  success: boolean;
+  message?: string;
+  data: {
+    status: ChatStatusData;
+    /** true when Sam was still replying before this call. */
+    wasAiActive: boolean;
+    temperature?: "hot" | "warm" | "cold" | string;
+    temperatureManual?: boolean;
+  };
+};
+
+/**
+ * Stop Sam (the AI) replying on this lead so staff own the thread.
+ * `markHot` defaults to true on the backend (lead becomes hot, manual override).
+ */
+export async function aiTakeoverProvider(leadId: string, options?: { markHot?: boolean }) {
+  const response = await apiClient.put<AiTakeoverResponse>(
+    `/api/admin/leads/${encodeURIComponent(leadId)}/ai-takeover`,
+    options ?? {}
   );
   return response.data;
 }
@@ -667,8 +758,10 @@ export type ExportLeadsResponse = {
   };
 };
 
-export async function exportLeadsProvider() {
-  const response = await apiClient.get<ExportLeadsResponse>("/api/admin/leads/export/excel");
+export async function exportLeadsProvider(filters?: Record<string, unknown>) {
+  const response = await apiClient.get<ExportLeadsResponse>("/api/admin/leads/export/excel", {
+    params: filters,
+  });
   return response.data;
 }
 
@@ -863,11 +956,9 @@ export type UpdateLeadPayload = {
   quoteValue?: number;
   notes?: string;
   priority?: string;
-  // customer fields
-  customerFirstName?: string;
-  customerLastName?: string;
-  customerEmail?: string;
-  customerPhone?: string;
+  /** Customer name. firstName cannot be empty when sent; lastName "" clears it. */
+  firstName?: string;
+  lastName?: string;
   /** Customer contact. Blank ("") leaves the saved value unchanged. */
   email?: string;
   phone?: string;

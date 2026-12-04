@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { getCleanEmail, getCleanPhone } from "@/lib/chat-source";
+import { getCleanEmail, getCleanPhone, isPlaceholderName } from "@/lib/chat-source";
 import { ArrowLeft, Minus, Plus, Loader2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 import { useAppBack } from "@/modules/navigation";
@@ -138,6 +138,7 @@ export default function EditLeadPage() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [firstNameError, setFirstNameError] = useState<string | null>(null);
   const [formData, setFormData] = useState<LeadFormData>(getInitialFormData());
 
   const handleInputChange = (
@@ -172,7 +173,8 @@ export default function EditLeadPage() {
       const customer = response.data.customer;
 
       setFormData({
-        firstName: customer?.firstName || "",
+        // Never prefill a placeholder such as "Facebook" as if it were a real name.
+        firstName: isPlaceholderName(customer?.firstName) ? "" : (customer?.firstName ?? ""),
         lastName: customer?.lastName || "",
         // Never prefill legacy Messenger placeholder contact values.
         email: getCleanEmail(customer?.email),
@@ -228,12 +230,13 @@ export default function EditLeadPage() {
       queryClient.invalidateQueries({ queryKey: ["leads"] });
       queryClient.invalidateQueries({ queryKey: ["lead", "detail", leadId] });
       setShowSuccess(true);
-      setTimeout(() => navigate('/leads', { replace: true }), 1500);
     },
     onError: (error) => {
       const message = getApiErrorMessage(error, "Failed to update lead");
       // Email problems (duplicate / invalid) are shown under the email field.
-      if (/email/i.test(message)) {
+      if (/firstName/i.test(message)) {
+        setFirstNameError("First name is required");
+      } else if (/email/i.test(message)) {
         setEmailError(message);
       } else {
         setFormError(message);
@@ -245,6 +248,11 @@ export default function EditLeadPage() {
     e.preventDefault();
     setFormError(null);
     setEmailError(null);
+    setFirstNameError(null);
+    if (!formData.firstName.trim()) {
+      setFirstNameError("First name is required");
+      return;
+    }
     const email = formData.email.trim();
     const phone = formData.phone.trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -260,8 +268,9 @@ export default function EditLeadPage() {
     });
 
     updateMutation.mutate({
-      customerFirstName: formData.firstName,
-      customerLastName: formData.lastName,
+      firstName: formData.firstName.trim(),
+      // "" clears the last name.
+      lastName: formData.lastName.trim(),
       // Blank email/phone leave the saved contact unchanged (API contract).
       email,
       phone,
@@ -356,22 +365,23 @@ export default function EditLeadPage() {
                   placeholder="Enter First Name"
                   className="h-10"
                   required
-                  disabled
+                  aria-invalid={Boolean(firstNameError)}
                 />
+                {firstNameError ? (
+                  <p className="text-xs text-red-600">{firstNameError}</p>
+                ) : null}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="lastName" className="text-xs text-slate-600">
-                  Last Name <span className="text-red-500">*</span>
+                  Last Name
                 </Label>
                 <Input
                   id="lastName"
                   name="lastName"
                   value={formData.lastName}
                   onChange={handleInputChange}
-                  placeholder="Enter Last Name"
+                  placeholder="Optional"
                   className="h-10"
-                  required
-                  disabled
                 />
               </div>
               <div className="space-y-2">
@@ -638,7 +648,11 @@ export default function EditLeadPage() {
 
       <SuccessDialog
         open={showSuccess}
-        onClose={() => setShowSuccess(false)}
+        onClose={() => {
+          setShowSuccess(false);
+          // Back to the lead; replace so Back doesn't return to the edit form.
+          navigate(`/leads/${leadId}`, { replace: true });
+        }}
         title="Lead Updated Successfully!"
       />
     </div>

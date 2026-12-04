@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { getScoreTone } from "@/modules/leads/score-range";
 import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
@@ -14,7 +15,17 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle, FileText, MessageSquareIcon, User } from "lucide-react";
 import ChatDialog from "./chat-dialog";
-import { getCleanEmail, getCleanPhone, isMessengerLead } from "@/lib/chat-source";
+import {
+  getCleanEmail,
+  getCleanPhone,
+  getLeadSourceBadge,
+  isMetaLeadAdLead,
+  isOptionalContactLead,
+  getCustomerFullName,
+} from "@/lib/chat-source";
+import ChannelBadge from "@/components/leads/channel-badge";
+import MetaLeadFormCard from "@/components/leads/meta-lead-form-card";
+import type { MetaLeadAd } from "@/modules/leads/leads.api";
 import QuoteSummaryDialog from "./quote-summary-dialog";
 import TrackOrderLifecycleDialog from "./track-order-lifecycle-dialog";
 import QuotationDialog from "./quotation-dialog";
@@ -58,6 +69,7 @@ type LeadDetailResponse = {
       customerId?: {
         customerId?: string;
         firstName?: string;
+        lastName?: string;
         email?: string;
         phone?: {
           number?: string;
@@ -89,6 +101,7 @@ type LeadDetailResponse = {
     };
     recentMessages?: unknown[];
     documents?: unknown[];
+    metaLeadAd?: MetaLeadAd | null;
   };
 };
 
@@ -424,7 +437,10 @@ export default function LeadDetailDialog({
     | undefined = leadDetailResponse?.data.lead;
   const lifecycleUi = getLifecycleUi(leadDetail?.lifecycleStatus);
   const customer = leadDetail?.customerId;
-  const isMessenger = isMessengerLead(leadDetail);
+  // Messenger / Meta lead ad leads may legitimately have no email or phone.
+  const isMessenger = isOptionalContactLead(leadDetail);
+  const isMetaLead = isMetaLeadAdLead(leadDetail);
+  const sourceBadge = getLeadSourceBadge(leadDetail?.source);
   // Hides legacy Messenger placeholders (fb-…@pending.messenger.local, "+0 <PSID>").
   const cleanPhone = getCleanPhone(customer?.phone);
   const customerPhone = cleanPhone
@@ -533,19 +549,9 @@ export default function LeadDetailDialog({
     "Delivered",
   ];
 
-  const getScoreFillColorClass = (score: number) => {
-    if (score < 30) return "bg-blue-500";
-    if (score < 50) return "bg-green-500";
-    if (score < 80) return "bg-amber-500";
-    return "bg-red-500";
-  };
+  const getScoreFillColorClass = (score: number) => getScoreTone(score).bar;
 
-  const getScoreTextColorClass = (score: number) => {
-    if (score < 30) return "text-blue-700";
-    if (score < 50) return "text-green-700";
-    if (score < 80) return "text-amber-700";
-    return "text-red-700";
-  };
+  const getScoreTextColorClass = (score: number) => getScoreTone(score).text;
 
   const getScoreTag = (score: number) => {
     if (score < 30) return "COLD";
@@ -584,7 +590,7 @@ export default function LeadDetailDialog({
           <DialogHeader className="border-b">
             <div className="flex items-center gap-4">
               <DialogTitle className="text-2xl">
-                Leads Details - {customer?.firstName ?? lead.name}
+                Leads Details - {getCustomerFullName(customer) || lead.name}
               </DialogTitle>
               <Badge
                 variant="outline"
@@ -592,6 +598,9 @@ export default function LeadDetailDialog({
               >
                 {formatBusinessUnit(leadDetail?.businessUnit, leadDetail?.businessUnitLabel)}
               </Badge>
+              {sourceBadge ? (
+                <ChannelBadge source={sourceBadge.source} label={sourceBadge.label} size="sm" />
+              ) : null}
               {/* badge or edit lead button */}
               {escalationReason ? (
                 <div className="bg-red-100 px-2 py-1 rounded  text-xs">
@@ -716,7 +725,7 @@ export default function LeadDetailDialog({
                     <div>
                       <div className="text-xs text-gray-500">Full Name</div>
                       <div className="text-sm text-gray-900">
-                        {customer?.firstName ?? lead.name}
+                        {getCustomerFullName(customer) || lead.name}
                       </div>
                     </div>
                     <div>
@@ -817,6 +826,11 @@ export default function LeadDetailDialog({
                   </div>
                 </div>
               </div>
+
+              <MetaLeadFormCard
+                metaLeadAd={leadDetailResponse?.data.metaLeadAd}
+                isMetaLead={isMetaLead}
+              />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-3">
@@ -1058,7 +1072,8 @@ export default function LeadDetailDialog({
           backendId: lead.backendId,
           _id: lead._id,
           name: lead.name,
-          customerName: customer?.firstName,
+          customerFirstName: customer?.firstName ?? "",
+          customerLastName: customer?.lastName ?? "",
           source: leadDetail?.source,
           chatCount: lead.chatCount,
         }}
