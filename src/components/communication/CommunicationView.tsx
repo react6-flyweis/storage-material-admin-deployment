@@ -648,6 +648,8 @@ export const CommunicationView: React.FC = () => {
               currentUserId={currentUser?._id}
               currentUserName={currentUser?.name}
               messagesEndRef={messagesEndRef}
+              chatType={activeChat.type}
+              groupMembers={isGroupActive ? groupDetails?.members : undefined}
             />
 
             <ChatInputBar
