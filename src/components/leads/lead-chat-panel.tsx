@@ -20,7 +20,9 @@ import EditCustomerNameDialog from "@/components/leads/edit-customer-name-dialog
 import AiTakeoverDialog from "@/components/leads/ai-takeover-dialog";
 import SuccessDialog from "@/components/success-dialog";
 import ChatAttachments from "@/components/leads/chat-attachments";
+import MessageInfoPopover from "@/components/leads/message-info-popover";
 import { getMessageBodyText } from "@/lib/chat-message-body";
+import { formatChatDayLabel, isNewChatDay } from "@/lib/chat-date";
 import LinkifiedText from "@/components/leads/linkified-text";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
@@ -570,53 +572,66 @@ export default function LeadChatPanel({
                   ? `${m.senderName} • `
                   : "";
 
+              const showDaySeparator = isNewChatDay(m.createdAt, messages[index - 1]?.createdAt);
+              const dayLabel = showDaySeparator ? formatChatDayLabel(m.createdAt) : "";
+
               return (
-                <div
-                  key={m._id ?? `${m.createdAt}-${index}`}
-                  className={`flex gap-2 ${isYou ? "justify-end" : "justify-start"}`}
-                >
-                  {!isYou && (
-                    <Avatar className="h-8 w-8 bg-gray-100 flex-shrink-0">
-                      <AvatarFallback className="text-xs text-gray-600 uppercase">
-                        {isBot ? "AI" : getInitials(m.senderName || name)}
-                      </AvatarFallback>
-                    </Avatar>
-                  )}
-                  <div className="flex flex-col gap-1 max-w-[70%]">
-                    <div
-                      className={`whitespace-pre-wrap p-3 rounded-lg text-sm ${
-                        isYou
-                          ? "bg-blue-600 text-white rounded-br-sm"
-                          : isBot
-                            ? "bg-purple-100 text-purple-900 rounded-bl-sm border border-purple-200"
-                            : "bg-gray-100 text-gray-900 rounded-bl-sm"
-                      }`}
-                    >
-                      {attachments.length > 0 && (
-                        <ChatAttachments attachments={attachments} tone={tone} />
-                      )}
-                      {bodyText && (
-                        <div className={attachments.length > 0 ? "mt-2" : undefined}>
-                          <LinkifiedText text={bodyText} links={m.links} tone={tone} />
-                        </div>
-                      )}
-                    </div>
-                    <div
-                      className={`flex items-center gap-1.5 text-xs text-gray-400 ${
-                        isYou ? "justify-end" : "justify-start"
-                      }`}
-                    >
-                      <ChannelBadge
-                        source={getMessageSource(m)}
-                        label={getMessageSourceLabel(m)}
-                      />
-                      <span>
-                        {senderLabel}
-                        {formatTime(m.createdAt)}
+                <React.Fragment key={m._id ?? `${m.createdAt}-${index}`}>
+                  {dayLabel && (
+                    <div className="sticky top-0 z-[1] flex justify-center py-1" role="separator">
+                      <span className="rounded-full border border-gray-200 bg-white/95 px-3 py-0.5 text-[11px] font-medium text-gray-600 shadow-sm">
+                        {dayLabel}
                       </span>
                     </div>
+                  )}
+                  <div className={`flex gap-2 ${isYou ? "justify-end" : "justify-start"}`}>
+                    {!isYou && (
+                      <Avatar className="h-8 w-8 bg-gray-100 flex-shrink-0">
+                        <AvatarFallback className="text-xs text-gray-600 uppercase">
+                          {isBot ? "AI" : getInitials(m.senderName || name)}
+                        </AvatarFallback>
+                      </Avatar>
+                    )}
+                    <div className="flex flex-col gap-1 max-w-[70%]">
+                      <div
+                        className={`whitespace-pre-wrap p-3 rounded-lg text-sm ${
+                          isYou
+                            ? "bg-blue-600 text-white rounded-br-sm"
+                            : isBot
+                              ? "bg-purple-100 text-purple-900 rounded-bl-sm border border-purple-200"
+                              : "bg-gray-100 text-gray-900 rounded-bl-sm"
+                        }`}
+                      >
+                        {attachments.length > 0 && (
+                          <ChatAttachments attachments={attachments} tone={tone} />
+                        )}
+                        {bodyText && (
+                          <div className={attachments.length > 0 ? "mt-2" : undefined}>
+                            <LinkifiedText text={bodyText} links={m.links} tone={tone} />
+                          </div>
+                        )}
+                      </div>
+                      <div
+                        className={`flex items-center gap-1.5 text-xs text-gray-400 ${
+                          isYou ? "justify-end" : "justify-start"
+                        }`}
+                      >
+                        <ChannelBadge
+                          source={getMessageSource(m)}
+                          label={getMessageSourceLabel(m)}
+                        />
+                        <span>
+                          {senderLabel}
+                          {formatTime(m.createdAt)}
+                        </span>
+                        <MessageInfoPopover
+                          message={m}
+                          fallbackSenderName={isYou || isBot || !hasRealName ? undefined : name}
+                        />
+                      </div>
+                    </div>
                   </div>
-                </div>
+                </React.Fragment>
               );
             })}
             {isCustomerTyping && (
