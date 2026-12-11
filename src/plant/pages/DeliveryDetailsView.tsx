@@ -11,6 +11,7 @@ import {
   StatusUpdatedSuccessModal,
 } from "./DeliveryActionModals";
 import EditDeliveryModal from "@/plant/components/EditDeliveryModal";
+import AssignDeliveryStaffDialog, { type DeliveryStaffSlot } from "@/plant/components/AssignDeliveryStaffDialog";
 import StatusConfirmationModal from "./StatusConfirmationModal";
 import { formatStatusLabel, isFinalStatus } from "./deliveryStatusConstants";
 
@@ -47,6 +48,7 @@ export default function DeliveryDetailsView({
   const [isRescheduleSuccessOpen, setIsRescheduleSuccessOpen] = useState(false);
   const [isInTransitSuccessOpen, setIsInTransitSuccessOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [assignSlot, setAssignSlot] = useState<DeliveryStaffSlot | null>(null);
   const [isStatusConfirmOpen, setIsStatusConfirmOpen] = useState(false);
   const [isStatusSuccessOpen, setIsStatusSuccessOpen] = useState(false);
   const [lastUpdatedStatusLabel, setLastUpdatedStatusLabel] = useState("");
@@ -256,6 +258,11 @@ export default function DeliveryDetailsView({
             projectManager={delivery.projectManager}
             installer={delivery.installer}
             staffReminder={delivery.staffReminder}
+            onAssign={
+              isFinalStatus(currentStatus) || currentStatus.toLowerCase() === "cancelled"
+                ? undefined
+                : setAssignSlot
+            }
           />
 
           {showQuickActions && (
@@ -321,6 +328,17 @@ export default function DeliveryDetailsView({
       <InTransitSuccessModal
         isOpen={isInTransitSuccessOpen}
         onClose={() => setIsInTransitSuccessOpen(false)}
+      />
+
+      <AssignDeliveryStaffDialog
+        slot={assignSlot}
+        onClose={() => setAssignSlot(null)}
+        onSaved={() => {
+          if (refetch) refetch();
+        }}
+        deliveryId={activeDeliveryId}
+        deliveryNumber={delivery.deliveryNumber}
+        current={assignSlot ? delivery[assignSlot] : null}
       />
 
       <EditDeliveryModal
