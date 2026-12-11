@@ -18,7 +18,7 @@ import { convertTo24Hour } from "./delivery-details/utils";
 import { DeliveryDetailsSkeleton } from "./delivery-details/components/DeliverySkeleton";
 import { DeliveryOverview, SiteCoordinationAndFreight } from "./delivery-details/components/DeliveryOverview";
 import { DeliveryContacts } from "./delivery-details/components/DeliveryContacts";
-import { ReceivingPocCard, QuickActionsCard, StatusHistoryCard } from "./delivery-details/components/DeliverySidebar";
+import { ReceivingPocCard, DeliveryStaffCard, QuickActionsCard, StatusHistoryCard } from "./delivery-details/components/DeliverySidebar";
 import SendReminderDialog from "@/plant/components/SendReminderDialog";
 import DeliveryDocumentsModal from "@/plant/components/DeliveryDocumentsModal";
 import { handleDownloadDeliveryDetailsPdf } from "@/plant/utils/deliveryActionHelpers";
@@ -250,6 +250,12 @@ export default function DeliveryDetailsView({
           <ReceivingPocCard
             receivingPocName={delivery.receivingPocDetails?.receivingPoc || delivery.formDetails?.receivingPoc || ""}
             receivingPocPhone={delivery.receivingPocDetails?.pickupContactPhone || delivery.formDetails?.pickupContactPhone || ""}
+          />
+
+          <DeliveryStaffCard
+            projectManager={delivery.projectManager}
+            installer={delivery.installer}
+            staffReminder={delivery.staffReminder}
           />
 
           {showQuickActions && (
