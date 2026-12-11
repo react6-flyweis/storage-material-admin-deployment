@@ -32,7 +32,7 @@ const E164_REGEX = /^\+[1-9]\d{6,14}$/;
 /** Strips spaces, dashes, dots and brackets so "+1 (555) 123-4567" passes. */
 const normalizePhone = (value: string) => value.replace(/[\s().-]/g, "");
 
-const contactSchema = z.object({
+export const staffContactSchema = z.object({
   directoryContactId: z.string().nullable(),
   name: z.string().trim(),
   phone: z
@@ -100,12 +100,12 @@ const reminderSchema = z
 
 /** Spread into a form's `z.object({...})` to add the staff fields. */
 export const deliveryStaffShape = {
-  projectManager: contactSchema,
-  installer: contactSchema,
+  projectManager: staffContactSchema,
+  installer: staffContactSchema,
   staffReminder: reminderSchema,
 };
 
-export type StaffContactFormValues = z.infer<typeof contactSchema>;
+export type StaffContactFormValues = z.infer<typeof staffContactSchema>;
 export type StaffReminderFormValues = z.infer<typeof reminderSchema>;
 
 export interface DeliveryStaffFormValues {
@@ -114,7 +114,7 @@ export interface DeliveryStaffFormValues {
   staffReminder: StaffReminderFormValues;
 }
 
-const toContactFormValues = (contact?: DeliveryStaffContact | null): StaffContactFormValues => ({
+export const toContactFormValues = (contact?: DeliveryStaffContact | null): StaffContactFormValues => ({
   directoryContactId: contact?.directoryContactId || null,
   name: contact?.name || "",
   phone: contact?.phone || "",
@@ -148,7 +148,7 @@ export function getDeliveryStaffFormValues(delivery?: {
   };
 }
 
-const toContactPayload = (contact: StaffContactFormValues): DeliveryStaffContact => ({
+export const toContactPayload = (contact: StaffContactFormValues): DeliveryStaffContact => ({
   directoryContactId: contact.directoryContactId || null,
   name: contact.name.trim(),
   phone: normalizePhone(contact.phone.trim()),
@@ -200,11 +200,12 @@ function useDebouncedValue<T>(value: T, delay: number): T {
 interface StaffContactFieldsProps {
   name: "projectManager" | "installer";
   role: DeliveryStaffRole;
-  title: string;
+  /** Heading above the fields; leave out when the surrounding dialog already names the role. */
+  title?: string;
 }
 
 /** Name (with saved-contact suggestions), phone and email for one staff member. */
-function StaffContactFields({ name, role, title }: StaffContactFieldsProps) {
+export function StaffContactFields({ name, role, title }: StaffContactFieldsProps) {
   const {
     control,
     setValue,
@@ -260,14 +261,16 @@ function StaffContactFields({ name, role, title }: StaffContactFieldsProps) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h4 className="text-sm font-bold text-[#212B36]">{title}</h4>
-        {directoryContactId && (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1E51A4] bg-[#E8F1FF] px-2 py-0.5 rounded-full">
-            <BookUser size={12} /> Saved contact
-          </span>
-        )}
-      </div>
+      {(title || directoryContactId) && (
+        <div className="flex items-center justify-between gap-2">
+          {title && <h4 className="text-sm font-bold text-[#212B36]">{title}</h4>}
+          {directoryContactId && (
+            <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-[#1E51A4] bg-[#E8F1FF] px-2 py-0.5 rounded-full">
+              <BookUser size={12} /> Saved contact
+            </span>
+          )}
+        </div>
+      )}
 
       <Controller
         control={control}
