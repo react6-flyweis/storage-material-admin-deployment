@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { useEffect, useState } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import {
@@ -9,6 +9,7 @@ import {
   // Clock,
   // Paperclip,
   MapPin,
+  Users,
   // Calendar,
   // User,
   // FileText,
@@ -19,6 +20,11 @@ import { Button } from "@/components/ui/button";
 import LocationSelector from "@/plant/components/common_component/LocationSelector";
 import { useUpdateDeliveryDetailsMutation } from "@/modules/plant/freight.hooks";
 import { type DeliveryDetails, type UpdateDeliveryDetailsBody } from "@/modules/plant/freight.api";
+import DeliveryStaffFields, {
+  buildDeliveryStaffPayload,
+  deliveryStaffShape,
+  getDeliveryStaffFormValues,
+} from "@/plant/components/DeliveryStaffFields";
 
 // [Commented out - kept for reference]
 // export const parseDimensions = (input: string) => {
@@ -96,6 +102,7 @@ export const freightFormSchema = z.object({
   // ),
   // specialRequirements: z.string().optional().or(z.literal("")),
   // additionalNotes: z.string().optional().or(z.literal("")),
+  ...deliveryStaffShape,
 });
 // .refine(
 //   (data) => {
@@ -150,17 +157,12 @@ const EditDeliveryModal: React.FC<EditDeliveryModalProps> = ({
   // const [uploadedFiles, setUploadedFiles] = useState<{ url: string; name: string }[]>([]);
   // const [isUploadOpen, setIsUploadOpen] = useState(false);
 
-  const {
-    control,
-    handleSubmit,
-    formState: { errors },
-    reset,
-    // watch,
-  } = useForm<FreightFormValues>({
+  const methods = useForm<FreightFormValues>({
     resolver: zodResolver(freightFormSchema),
     defaultValues: {
       pickupLocation: "",
       deliveryLocation: "",
+      ...getDeliveryStaffFormValues(),
       // description: "Project outbound freight",
       // loadDescription: "",
       // weight: undefined,
@@ -180,6 +182,13 @@ const EditDeliveryModal: React.FC<EditDeliveryModalProps> = ({
       // additionalNotes: "",
     },
   });
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+    reset,
+    // watch,
+  } = methods;
 
   // const pickupDateValue = watch("pickupDate");
 
@@ -229,6 +238,7 @@ const EditDeliveryModal: React.FC<EditDeliveryModalProps> = ({
           delivery.formDetails?.deliveryLocationData?.address ||
           delivery.deliverySchedule?.dropoffAddress ||
           "",
+        ...getDeliveryStaffFormValues(delivery),
         // description: delivery.formDetails?.description || "Project outbound freight",
         // loadDescription: delivery.formDetails?.loadDescription || "",
         // weight: weightVal,
@@ -263,31 +273,9 @@ const EditDeliveryModal: React.FC<EditDeliveryModalProps> = ({
   const handleSave = async (values: FreightFormValues) => {
     setErrorMsg("");
     try {
+      // Send only what this form edits. Re-sending load/bid fields (weight,
+      // dimensions, bidDeadline, ...) is rejected once a carrier is selected.
       const payload: UpdateDeliveryDetailsBody = {
-        ...(delivery?.formDetails
-          ? {
-              description: delivery.formDetails.description,
-              loadDescription: delivery.formDetails.loadDescription,
-              weight: delivery.formDetails.loadWeight,
-              dimensions: delivery.formDetails.dimensions,
-              metalType: delivery.formDetails.materialType,
-              packageCount: delivery.formDetails.packageCount,
-              loadingEquipment: delivery.formDetails.loadingEquipment,
-              bidDeadline: delivery.formDetails.bidDeadline,
-              documentUrl: delivery.formDetails.documentUrl,
-              pickupDate: delivery.formDetails.pickupDate,
-              pickupTime: delivery.formDetails.pickupTime,
-              deliveryDate: delivery.formDetails.deliveryDate,
-              deliveryTime: delivery.formDetails.deliveryTime,
-              timeWindowStart: delivery.formDetails.timeWindowStart,
-              timeWindowEnd: delivery.formDetails.timeWindowEnd,
-              timings: delivery.formDetails.timings,
-              receivingPoc: delivery.formDetails.receivingPoc,
-              pickupContactPhone: delivery.formDetails.pickupContactPhone,
-              specialRequirements: delivery.formDetails.specialRequirements,
-              additionalNotes: delivery.formDetails.additionalNotes,
-            }
-          : {}),
         pickupLocation: values.pickupLocation,
         pickupLocationData: {
           address: values.pickupLocation,
@@ -298,6 +286,7 @@ const EditDeliveryModal: React.FC<EditDeliveryModalProps> = ({
           address: values.deliveryLocation,
           coordinates: delivery?.formDetails?.deliveryLocationData?.coordinates || { lat: 0, lng: 0 },
         },
+        ...buildDeliveryStaffPayload(values),
         // [Commented out - kept for reference]
         // description: values.description,
         // loadDescription: values.loadDescription,
@@ -344,13 +333,14 @@ const EditDeliveryModal: React.FC<EditDeliveryModalProps> = ({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} hideHeader width="max-w-[700px]">
+      <FormProvider {...methods}>
       <div className="space-y-6 font-inter">
         {/* Header */}
         <div className="flex justify-between items-center border-b border-gray-100 pb-4">
           <div>
-            <h2 className="text-xl font-semibold text-[#212B36]">Edit Delivery Locations</h2>
+            <h2 className="text-xl font-semibold text-[#212B36]">Edit Delivery</h2>
             <p className="text-sm text-[#637381]">
-              Modify pickup and delivery locations for delivery #{delivery?.deliveryNumber || deliveryId}
+              Update locations, delivery staff and reminders for delivery #{delivery?.deliveryNumber || deliveryId}
             </p>
           </div>
         </div>
@@ -660,6 +650,20 @@ const EditDeliveryModal: React.FC<EditDeliveryModalProps> = ({
           </div>
 
           {/* ========================================================================= */}
+          {/* DELIVERY STAFF & REMINDERS CARD                                           */}
+          {/* ========================================================================= */}
+          <div className="bg-white rounded-[20px] border border-gray-100 shadow-sm p-4 md:p-6 space-y-6">
+            <CardHeader
+              icon={<Users size={22} />}
+              title="Delivery Staff & Reminders"
+              subtitle="Who gets reminded before this delivery, and when"
+              iconBgColor="bg-[#F3E5F5]"
+              iconColor="text-[#9C27B0]"
+            />
+            <DeliveryStaffFields />
+          </div>
+
+          {/* ========================================================================= */}
           {/* TIMING CARD (COMMENTED OUT - KEPT FOR REFERENCE)                          */}
           {/* ========================================================================= */}
           {/*
@@ -913,6 +917,7 @@ const EditDeliveryModal: React.FC<EditDeliveryModalProps> = ({
           </Button>
         </div>
       </div>
+      </FormProvider>
     </Modal>
   );
 };

@@ -1,4 +1,5 @@
 import { apiClient } from "@/modules/auth/auth.api";
+import type { DeliveryStaffContact, StaffReminder } from "./delivery-staff.api";
 
 export interface FreightStatsData {
   totalLoads: number;
@@ -392,6 +393,9 @@ export interface DeliveryDetails {
     receivingPoc: string;
     pickupContactPhone: string;
   };
+  projectManager?: DeliveryStaffContact | null;
+  installer?: DeliveryStaffContact | null;
+  staffReminder?: StaffReminder | null;
 }
 
 export interface GetDeliveryDetailResponse {
@@ -734,6 +738,9 @@ export interface UpdateDeliveryDetailsBody {
   additionalNotes?: string;
   status?: string;
   selectedCarrierBidId?: string | null;
+  projectManager?: DeliveryStaffContact;
+  installer?: DeliveryStaffContact;
+  staffReminder?: StaffReminder;
 }
 
 export interface UpdateDeliveryDetailsResponse {
