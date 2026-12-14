@@ -215,9 +215,14 @@ export interface GetCalendarDeliveriesResponse {
   };
 }
 
-export function getDeliveriesApiPrefix(): string {
+/** Plant APIs: `/api/plant` for plant users, `/api/admin/plant` for admins. */
+export function getPlantApiPrefix(): string {
   const role = useAuthStore.getState().role?.toLowerCase();
-  return role === "plant" ? "/api/plant/deliveries" : "/api/admin/plant/deliveries";
+  return role === "plant" ? "/api/plant" : "/api/admin/plant";
+}
+
+export function getDeliveriesApiPrefix(): string {
+  return `${getPlantApiPrefix()}/deliveries`;
 }
 
 export function extractFilename(
@@ -340,8 +345,18 @@ export interface SendDeliveryReminderResponse {
       email?: boolean;
       sms?: boolean;
       inApp?: boolean;
+      staff?: {
+        projectManager?: StaffReminderChannelResult;
+        installer?: StaffReminderChannelResult;
+      };
     };
   };
+}
+
+/** `true` = that send was attempted and succeeded. */
+export interface StaffReminderChannelResult {
+  email?: boolean;
+  sms?: boolean;
 }
 
 export async function sendDeliveryReminder(
