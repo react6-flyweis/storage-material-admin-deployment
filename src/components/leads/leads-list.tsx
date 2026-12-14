@@ -165,19 +165,25 @@ export default function LeadsList({
                     />
                   </TableCell>
                   <TableCell className="px-4 py-3">
-                    <div className="flex flex-col">
-                      <span className="font-medium text-[13px] text-gray-900 text-nowrap whitespace-nowrap">
+                    <div className="flex flex-col max-w-[360px]">
+                      <span
+                        className="font-medium text-[13px] text-gray-900 truncate"
+                        title={lead.customerName}
+                      >
                         {lead.customerName}
                       </span>
                       {lead.name && (
-                        <span className="text-[12px] text-gray-500 text-nowrap mt-0.5">
+                        <span
+                          className="text-[12px] text-gray-500 truncate mt-0.5"
+                          title={lead.name}
+                        >
                           {lead.name}
                         </span>
                       )}
                       <span className="text-[12px] text-gray-500 text-nowrap mt-0.5">
                         {lead.id}
                       </span>
-                      <div className="flex items-center gap-1.5 mt-0.5">
+                      <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
                         <Badge
                           variant="outline"
                           className="text-[11px] font-normal px-1.5 py-0 border-slate-300 text-slate-700 bg-slate-50"
@@ -193,7 +199,10 @@ export default function LeadsList({
                             />
                           ) : null;
                         })()}
-                        <span className="text-xs text-gray-500">
+                        <span
+                          className="text-xs text-gray-500 truncate min-w-0"
+                          title={`${lead.workshop || "-"} · ${lead.category || "-"}`}
+                        >
                           · {lead.workshop || "-"} · {lead.category || "-"}
                         </span>
                       </div>
