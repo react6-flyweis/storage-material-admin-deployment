@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import {
@@ -17,6 +17,7 @@ import {
   DollarSign,
   Plus,
   Send,
+  Users,
 } from "lucide-react";
 import LoadPlanningHeader from "./LoadPlanningHeader";
 import CarrierFilterModal from "@/plant/components/modals/CarrierFilterModal";
@@ -36,8 +37,15 @@ import {
   useCreatePlantDeliveryMutation,
   useSendFreightBidsMutation,
   useProjectDeliveryQuery,
+  useUpdateDeliveryDetailsMutation,
 } from "@/modules/plant/freight.hooks";
 import type { ProjectDeliveryItem } from "@/modules/plant/freight.api";
+import type { DeliveryStaffContact, StaffReminder } from "@/modules/plant/delivery-staff.api";
+import DeliveryStaffFields, {
+  buildDeliveryStaffPayload,
+  deliveryStaffShape,
+  getDeliveryStaffFormValues,
+} from "@/plant/components/DeliveryStaffFields";
 
 const parseDimensions = (input: string) => {
   const parts = input.replace(/['"]/g, "").split(/x/i);
@@ -141,6 +149,7 @@ const freightFormSchema = z
       ),
     specialRequirements: z.string().optional().or(z.literal("")),
     additionalNotes: z.string().optional().or(z.literal("")),
+    ...deliveryStaffShape,
   })
   .refine(
     (data) => {
@@ -201,7 +210,14 @@ interface DeliveryItem {
   additionalNotes?: string;
   remarks?: string;
   documentUrl?: string;
+  projectManager?: DeliveryStaffContact | null;
+  installer?: DeliveryStaffContact | null;
+  staffReminder?: StaffReminder | null;
 }
+
+/** Drafts have not gone to carriers yet, so their details can still be edited here. */
+const isDraftStatus = (status?: string) =>
+  (status || "").toLowerCase().replace(/[\s_-]+/g, "") === "draft";
 
 const FreightSelectionView: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
@@ -244,6 +260,7 @@ const FreightSelectionView: React.FC = () => {
     useCreatePlantDeliveryMutation();
   const [sendFreightBids, { isLoading: isSendingBids }] =
     useSendFreightBidsMutation();
+  const { mutateAsync: updateDeliveryDetails } = useUpdateDeliveryDetailsMutation();
 
   const isSubmitting = isCreating || isSendingBids;
 
@@ -319,18 +336,20 @@ const FreightSelectionView: React.FC = () => {
       data?.pickupContactPhone || data?.summary?.pickupContactPhone || "",
     specialRequirements: "",
     additionalNotes: "",
+    ...getDeliveryStaffFormValues(),
   });
 
+  const methods = useForm({
+    resolver: zodResolver(freightFormSchema),
+    defaultValues: getFreightFormDefaults(autofillData),
+  });
   const {
     control,
     handleSubmit,
     formState: { errors },
     reset,
     watch,
-  } = useForm({
-    resolver: zodResolver(freightFormSchema),
-    defaultValues: getFreightFormDefaults(autofillData),
-  });
+  } = methods;
 
   const handleCreateNewDelivery = () => {
     if (selectedType === "new") {
@@ -365,7 +384,7 @@ const FreightSelectionView: React.FC = () => {
   const handleSelectDelivery = (delivery: DeliveryItem) => {
     setSavedDeliveryId(delivery._id);
     setSelectedType("existing");
-    setShowForm(false);
+    setShowForm(isDraftStatus(delivery.status));
 
     let dimensionsStr = "";
     if (delivery.dimensions) {
@@ -410,6 +429,7 @@ const FreightSelectionView: React.FC = () => {
         delivery.pickupContactPhone || delivery.poc?.pickupContactPhone || "",
       specialRequirements: delivery.specialRequirements || "",
       additionalNotes: delivery.additionalNotes || delivery.remarks || "",
+      ...getDeliveryStaffFormValues(delivery),
     });
 
     if (delivery.documentUrl) {
@@ -498,6 +518,7 @@ const FreightSelectionView: React.FC = () => {
       specialRequirements: data.specialRequirements,
       additionalNotes: data.additionalNotes,
       documentUrl: uploadedFiles[0]?.url || "",
+      ...buildDeliveryStaffPayload(data),
     };
     setStagedFormData(finalData);
     setSubmitError(null);
@@ -510,41 +531,48 @@ const FreightSelectionView: React.FC = () => {
 
     try {
       let deliveryId = savedDeliveryId;
+      // PM, installer and reminder schedule from the form.
+      const staffFields = {
+        ...(stagedFormData.projectManager ? { projectManager: stagedFormData.projectManager } : {}),
+        ...(stagedFormData.installer ? { installer: stagedFormData.installer } : {}),
+        ...(stagedFormData.staffReminder ? { staffReminder: stagedFormData.staffReminder } : {}),
+      };
+
+      const dimensions = parseDimensions(stagedFormData.dimensionsInput || "");
+      const deliveryFields = {
+        loadDescription: stagedFormData.loadDescription,
+        weight: Number(stagedFormData.weight),
+        dimensions,
+        metalType: stagedFormData.metalType,
+        packageCount: Number(stagedFormData.packageCount),
+        loadingEquipment: stagedFormData.loadingEquipment,
+        bidDeadline: stagedFormData.bidDeadline
+          ? new Date(stagedFormData.bidDeadline).toISOString()
+          : undefined,
+        pickupLocation: stagedFormData.pickupLocation,
+        deliveryLocation: stagedFormData.deliveryLocation,
+        pickupDate: stagedFormData.pickupDate
+          ? new Date(stagedFormData.pickupDate).toISOString()
+          : undefined,
+        pickupTime: stagedFormData.pickupTime,
+        deliveryDate: stagedFormData.deliveryDate
+          ? new Date(stagedFormData.deliveryDate).toISOString()
+          : undefined,
+        deliveryTime: stagedFormData.deliveryTime,
+        receivingPoc: stagedFormData.receivingPoc,
+        pickupContactPhone: stagedFormData.pickupContactPhone,
+        specialRequirements: stagedFormData.specialRequirements,
+        additionalNotes: stagedFormData.additionalNotes,
+        documentUrl: stagedFormData.documentUrl || undefined,
+        ...staffFields,
+      };
 
       if (!deliveryId) {
-        const dimensions = parseDimensions(
-          stagedFormData.dimensionsInput || "",
-        );
-        const deliveryPayload = {
-          leadId: projectId,
-          loadDescription: stagedFormData.loadDescription,
-          weight: Number(stagedFormData.weight),
-          dimensions,
-          metalType: stagedFormData.metalType,
-          packageCount: Number(stagedFormData.packageCount),
-          loadingEquipment: stagedFormData.loadingEquipment,
-          bidDeadline: stagedFormData.bidDeadline
-            ? new Date(stagedFormData.bidDeadline).toISOString()
-            : undefined,
-          pickupLocation: stagedFormData.pickupLocation,
-          deliveryLocation: stagedFormData.deliveryLocation,
-          pickupDate: stagedFormData.pickupDate
-            ? new Date(stagedFormData.pickupDate).toISOString()
-            : undefined,
-          pickupTime: stagedFormData.pickupTime,
-          deliveryDate: stagedFormData.deliveryDate
-            ? new Date(stagedFormData.deliveryDate).toISOString()
-            : undefined,
-          deliveryTime: stagedFormData.deliveryTime,
-          receivingPoc: stagedFormData.receivingPoc,
-          pickupContactPhone: stagedFormData.pickupContactPhone,
-          specialRequirements: stagedFormData.specialRequirements,
-          additionalNotes: stagedFormData.additionalNotes,
-          documentUrl: stagedFormData.documentUrl || undefined,
-        };
-
-        const createRes = await createDelivery(deliveryPayload).unwrap();
+        const createRes = await createDelivery({ leadId: projectId, ...deliveryFields }).unwrap();
         deliveryId = createRes?.data?._id;
+      } else {
+        // Editing a draft: save the edited details before inviting carriers.
+        await updateDeliveryDetails({ deliveryId, body: deliveryFields });
       }
 
       if (deliveryId) {
@@ -573,6 +601,7 @@ const FreightSelectionView: React.FC = () => {
     } catch (err: any) {
       console.error("Failed to submit freight request:", err);
       const errMsg =
+        err?.response?.data?.message ||
         err?.data?.message ||
         err?.message ||
         "Failed to submit freight request. Please try again.";
@@ -610,6 +639,7 @@ const FreightSelectionView: React.FC = () => {
   }
 
   return (
+    <FormProvider {...methods}>
     <div className="min-h-screen font-inter">
       <LoadPlanningHeader
         requestId={projectId || ""}
@@ -947,6 +977,15 @@ const FreightSelectionView: React.FC = () => {
 
               {selectedType !== null && showForm && (
                 <>
+                  {selectedType === "existing" && savedDeliveryId && (
+                    <div className="rounded-[14px] border border-[#FFEAA6] bg-[#FFF9E6] px-4 py-3 text-sm text-[#7A5200]">
+                      Editing draft{" "}
+                      <strong>
+                        {deliveriesList.find((d) => d._id === savedDeliveryId)?.deliveryNumber || ""}
+                      </strong>
+                      . Your changes are saved when you send it to carriers.
+                    </div>
+                  )}
                   {/* Load Details Card */}
                   <div className="bg-white rounded-[20px] border border-gray-100 shadow-sm p-4 md:p-6 space-y-8">
                     <CardHeader
@@ -1502,6 +1541,18 @@ const FreightSelectionView: React.FC = () => {
                     </div>
                   </div>
 
+                  {/* Delivery Staff & Reminders Card */}
+                  <div className="bg-white rounded-[14px] border border-gray-100 shadow-sm p-4 md:p-6 space-y-6">
+                    <CardHeader
+                      icon={<Users />}
+                      title="Delivery Staff & Reminders"
+                      subtitle="Who gets reminded before this delivery, and when"
+                      iconBgColor="bg-[#F3E5F5]"
+                      iconColor="text-[#9C27B0]"
+                    />
+                    <DeliveryStaffFields />
+                  </div>
+
                   {/* Submit Action */}
                   <div className="flex justify-end pt-4">
                     <Button
@@ -1678,6 +1729,7 @@ const FreightSelectionView: React.FC = () => {
         buttonText="Go to Deliveries"
       />
     </div>
+    </FormProvider>
   );
 };
 
