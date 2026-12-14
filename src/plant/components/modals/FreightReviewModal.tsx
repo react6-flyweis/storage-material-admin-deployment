@@ -2,6 +2,7 @@ import React from "react";
 import Modal from "../Modal";
 import Button from "../common_component/Button";
 import { Mail } from "lucide-react";
+import type { DeliveryStaffContact, StaffReminder } from "@/modules/plant/delivery-staff.api";
 
 export interface FreightFormData {
   loadDescription: string;
@@ -23,6 +24,9 @@ export interface FreightFormData {
   specialRequirements?: string;
   additionalNotes?: string;
   documentUrl?: string;
+  projectManager?: DeliveryStaffContact;
+  installer?: DeliveryStaffContact;
+  staffReminder?: StaffReminder;
 }
 
 interface FreightReviewModalProps {
