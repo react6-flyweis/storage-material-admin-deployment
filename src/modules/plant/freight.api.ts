@@ -785,6 +785,9 @@ export interface CreatePlantDeliveryRequest {
   pickupContactPhone?: string;
   specialRequirements?: string;
   additionalNotes?: string;
+  projectManager?: DeliveryStaffContact;
+  installer?: DeliveryStaffContact;
+  staffReminder?: StaffReminder;
 }
 
 export interface CreatePlantDeliveryResponse {
