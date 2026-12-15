@@ -202,10 +202,12 @@ interface StaffContactFieldsProps {
   role: DeliveryStaffRole;
   /** Heading above the fields; leave out when the surrounding dialog already names the role. */
   title?: string;
+  /** Set to false for a plain name input without saved-contact suggestions. */
+  searchContacts?: boolean;
 }
 
 /** Name (with saved-contact suggestions), phone and email for one staff member. */
-export function StaffContactFields({ name, role, title }: StaffContactFieldsProps) {
+export function StaffContactFields({ name, role, title, searchContacts = true }: StaffContactFieldsProps) {
   const {
     control,
     setValue,
@@ -221,7 +223,7 @@ export function StaffContactFields({ name, role, title }: StaffContactFieldsProp
 
   const { data, isFetching } = useDeliveryStaffContactsQuery(
     { role, search: debouncedSearch || undefined },
-    { enabled: isOpen }
+    { enabled: isOpen && searchContacts }
   );
   const contacts = data?.data?.contacts ?? [];
   const fieldErrors = errors[name];
@@ -286,11 +288,15 @@ export function StaffContactFields({ name, role, title }: StaffContactFieldsProp
                 id={`${listId}-name`}
                 type="text"
                 autoComplete="off"
-                role="combobox"
-                aria-expanded={isOpen}
-                aria-controls={listId}
-                aria-autocomplete="list"
-                placeholder="Type to search saved contacts"
+                {...(searchContacts
+                  ? {
+                      role: "combobox",
+                      "aria-expanded": isOpen,
+                      "aria-controls": listId,
+                      "aria-autocomplete": "list" as const,
+                      placeholder: "Type to search saved contacts",
+                    }
+                  : { placeholder: "Full name" })}
                 {...field}
                 onChange={(e) => {
                   field.onChange(e);
@@ -307,7 +313,7 @@ export function StaffContactFields({ name, role, title }: StaffContactFieldsProp
                 className={inputClass}
               />
 
-              {isOpen && (
+              {searchContacts && isOpen && (
                 <ul
                   id={listId}
                   role="listbox"
@@ -693,12 +699,22 @@ function StaffReminderFields() {
  * Project manager, installer and reminder schedule for a delivery.
  * Must be rendered inside a `FormProvider` whose values include `DeliveryStaffFormValues`.
  */
-export default function DeliveryStaffFields() {
+export default function DeliveryStaffFields({ searchContacts = true }: { searchContacts?: boolean }) {
   return (
     <div className="space-y-6">
-      <StaffContactFields name="projectManager" role="project_manager" title="Project Manager" />
+      <StaffContactFields
+        name="projectManager"
+        role="project_manager"
+        title="Project Manager"
+        searchContacts={searchContacts}
+      />
       <div className="border-t border-gray-100" />
-      <StaffContactFields name="installer" role="installer" title="Installer" />
+      <StaffContactFields
+        name="installer"
+        role="installer"
+        title="Installer"
+        searchContacts={searchContacts}
+      />
       <StaffReminderFields />
     </div>
   );
