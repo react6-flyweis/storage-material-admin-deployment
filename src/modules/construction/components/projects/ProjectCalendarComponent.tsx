@@ -13,6 +13,7 @@ import type { Project } from "@/types/projects.types";
 import AddDeliverySheet from "./AddDeliverySheet";
 import ProjectSelector from "../common/ProjectSelector";
 import { DeliveryDetailsDialog } from "../DeliveryDetailsDialog";
+import { parseDeliveryDate } from "@/utils/deliveryDate";
 import { useLeadsQuery } from "@/modules/leads/leads.hooks";
 import type { Lead } from "@/modules/leads/leads.api";
 
@@ -296,8 +297,8 @@ export default function ProjectCalendarComponent({
   const validDeliveryDates = useMemo(() => {
     const dates = projectDeliveries
       .map((d) => (d as { schedule?: { deliveryDate?: string } }).schedule?.deliveryDate || d.deliveryDate)
-      .filter((d): d is string => Boolean(d && dayjs(d).isValid()))
-      .map((d) => dayjs(d).format("YYYY-MM-DD"));
+      .filter((d): d is string => Boolean(d && dayjs(parseDeliveryDate(d)).isValid()))
+      .map((d) => dayjs(parseDeliveryDate(d)).format("YYYY-MM-DD"));
     return Array.from(new Set(dates)).sort((a, b) => dayjs(a).valueOf() - dayjs(b).valueOf());
   }, [projectDeliveries]);
 
@@ -387,14 +388,14 @@ export default function ProjectCalendarComponent({
         const dDate =
           (d as { schedule?: { deliveryDate?: string } }).schedule?.deliveryDate ||
           d.deliveryDate;
-        return dDate && dayjs(dDate).format("YYYY-MM-DD") === selectedDateStr;
+        return dDate && dayjs(parseDeliveryDate(dDate)).format("YYYY-MM-DD") === selectedDateStr;
       });
     }
     return deliveries.filter((d) => {
       const dDate =
         (d as { schedule?: { deliveryDate?: string } }).schedule?.deliveryDate ||
         d.deliveryDate;
-      return dDate && dayjs(dDate).format("YYYY-MM-DD") === selectedDateStr;
+      return dDate && dayjs(parseDeliveryDate(dDate)).format("YYYY-MM-DD") === selectedDateStr;
     });
   }, [isProjectSelected, projectDeliveries, deliveries, selectedDate]);
 
@@ -495,7 +496,7 @@ export default function ProjectCalendarComponent({
                       const dDate =
                         (d as { schedule?: { deliveryDate?: string } }).schedule
                           ?.deliveryDate || d.deliveryDate;
-                      return dDate && dayjs(dDate).format("YYYY-MM-DD") === dateStr;
+                      return dDate && dayjs(parseDeliveryDate(dDate)).format("YYYY-MM-DD") === dateStr;
                     })
                   : [];
 
@@ -504,7 +505,7 @@ export default function ProjectCalendarComponent({
                       const dDate =
                         (d as { schedule?: { deliveryDate?: string } }).schedule
                           ?.deliveryDate || d.deliveryDate;
-                      return dDate && dayjs(dDate).format("YYYY-MM-DD") === dateStr;
+                      return dDate && dayjs(parseDeliveryDate(dDate)).format("YYYY-MM-DD") === dateStr;
                     })
                   : [];
 

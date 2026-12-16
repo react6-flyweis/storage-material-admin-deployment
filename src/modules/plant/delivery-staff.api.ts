@@ -79,13 +79,17 @@ export interface GetDeliveryStaffContactsResponse {
   };
 }
 
+export type DeliveryStaffContactsSource = "plant" | "construction";
+
 export async function getDeliveryStaffContacts(
-  params?: GetDeliveryStaffContactsParams
+  params?: GetDeliveryStaffContactsParams,
+  source: DeliveryStaffContactsSource = "plant"
 ): Promise<GetDeliveryStaffContactsResponse> {
-  const response = await apiClient.get<GetDeliveryStaffContactsResponse>(
-    `${getPlantApiPrefix()}/delivery-staff-contacts`,
-    { params }
-  );
+  const url =
+    source === "construction"
+      ? "/api/construction/delivery-staff-contacts"
+      : `${getPlantApiPrefix()}/delivery-staff-contacts`;
+  const response = await apiClient.get<GetDeliveryStaffContactsResponse>(url, { params });
   return response.data;
 }
 

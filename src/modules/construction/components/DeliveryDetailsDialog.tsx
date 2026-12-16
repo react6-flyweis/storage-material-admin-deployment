@@ -1,8 +1,14 @@
-import React from "react";
-import { X, Calendar, Phone, MapPin, CheckCircle2 } from "lucide-react";
-import { useDeliveryDetailsQuery } from "../construction.hooks";
-import type { ApiDeliveryItem } from "../construction.api";
+import React, { useState } from "react";
+import { X, Calendar, Phone, MapPin, CheckCircle2, SquarePen } from "lucide-react";
+import {
+  useConstructionDeliveryCardQuery,
+  useDeliveryDetailsQuery,
+} from "../construction.hooks";
+import type { ApiDeliveryItem, ConstructionDeliveryCard } from "../construction.api";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DeliveryStaffCard } from "@/plant/pages/delivery-details/components/DeliverySidebar";
+import { parseDeliveryDate } from "@/utils/deliveryDate";
+import AddDeliverySheet from "./projects/AddDeliverySheet";
 
 interface DeliveryDetailsDialogProps {
   isOpen: boolean;
@@ -39,6 +45,8 @@ const statusLabels: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
+const NON_EDITABLE_STATUSES = ["delivered", "cancelled", "canceled"];
+
 function formatStatus(status?: string) {
   if (!status) return "Draft";
   const lower = status.toLowerCase();
@@ -51,7 +59,7 @@ function formatStatus(status?: string) {
 function formatDate(dateStr?: string) {
   if (!dateStr) return "May 19, 2025";
   try {
-    const d = new Date(dateStr);
+    const d = parseDeliveryDate(dateStr);
     if (isNaN(d.getTime())) return dateStr;
     return d.toLocaleDateString("en-US", {
       month: "short",
@@ -71,8 +79,29 @@ export const DeliveryDetailsDialog: React.FC<DeliveryDetailsDialogProps> = ({
 }) => {
   const targetId = deliveryId || initialDelivery?.deliveryId || null;
   const { data, isLoading } = useDeliveryDetailsQuery(isOpen ? targetId : null);
+  const cardQuery = useConstructionDeliveryCardQuery(isOpen ? targetId : null);
+  const [isEditing, setIsEditing] = useState(false);
 
   if (!isOpen) return null;
+
+  const savedCard = cardQuery.data?.data?.card;
+  const savedDelivery = cardQuery.data?.data?.delivery;
+  const isStaffLoading = cardQuery.isLoading;
+  const editCard: ConstructionDeliveryCard | undefined = savedCard && {
+    ...savedCard,
+    projectManager: savedCard.projectManager || savedDelivery?.projectManager,
+    installer: savedCard.installer || savedDelivery?.installer,
+    staffReminder: savedCard.staffReminder
+      ? { ...savedDelivery?.staffReminder, ...savedCard.staffReminder }
+      : savedDelivery?.staffReminder,
+  };
+  const canEdit =
+    Boolean(editCard) &&
+    !NON_EDITABLE_STATUSES.includes((editCard?.status || "").toLowerCase());
+
+  if (isEditing) {
+    return <AddDeliverySheet isOpen onOpenChange={setIsEditing} delivery={editCard} />;
+  }
 
   const delivery = data?.data?.delivery || initialDelivery;
 
@@ -346,14 +375,45 @@ export const DeliveryDetailsDialog: React.FC<DeliveryDetailsDialogProps> = ({
               </div>
             </div>
 
+            {/* Delivery Staff */}
+            {targetId && (
+              <div className="pt-2 border-t border-gray-100">
+                {isStaffLoading ? (
+                  <div className="space-y-3" aria-busy="true">
+                    <Skeleton className="h-4 w-28" />
+                    <Skeleton className="h-16 w-full rounded-lg" />
+                    <Skeleton className="h-16 w-full rounded-lg" />
+                  </div>
+                ) : !editCard ? (
+                  <p className="text-xs text-gray-500">Couldn&apos;t load delivery staff</p>
+                ) : (
+                  <DeliveryStaffCard
+                    projectManager={editCard.projectManager}
+                    installer={editCard.installer}
+                    staffReminder={editCard.staffReminder}
+                  />
+                )}
+              </div>
+            )}
+
             {/* Modal Footer Button */}
-            <div className="pt-4 border-t border-gray-100 flex justify-center">
+            <div className="pt-4 border-t border-gray-100 flex justify-center gap-3">
               <button
                 onClick={onClose}
                 className="px-14 py-2.5 border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
               >
                 Close
               </button>
+              {canEdit && !isStaffLoading && (
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(true)}
+                  className="px-8 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition-colors inline-flex items-center gap-2"
+                >
+                  <SquarePen className="w-4 h-4" />
+                  Edit
+                </button>
+              )}
             </div>
           </div>
         )}
