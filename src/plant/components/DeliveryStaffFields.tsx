@@ -18,6 +18,7 @@ import { useDeliveryStaffContactsQuery } from "@/modules/plant/deliveries.hooks"
 import {
   DEFAULT_STAFF_REMINDER,
   type DeliveryStaffContact,
+  type DeliveryStaffContactsSource,
   type DeliveryStaffRole,
   type SavedDeliveryStaffContact,
   type StaffReminder,
@@ -202,12 +203,12 @@ interface StaffContactFieldsProps {
   role: DeliveryStaffRole;
   /** Heading above the fields; leave out when the surrounding dialog already names the role. */
   title?: string;
-  /** Set to false for a plain name input without saved-contact suggestions. */
-  searchContacts?: boolean;
+  /** Which module's saved-contact directory to search. */
+  contactsSource?: DeliveryStaffContactsSource;
 }
 
 /** Name (with saved-contact suggestions), phone and email for one staff member. */
-export function StaffContactFields({ name, role, title, searchContacts = true }: StaffContactFieldsProps) {
+export function StaffContactFields({ name, role, title, contactsSource = "plant" }: StaffContactFieldsProps) {
   const {
     control,
     setValue,
@@ -221,9 +222,9 @@ export function StaffContactFields({ name, role, title, searchContacts = true }:
   const directoryContactId = useWatch({ control, name: `${name}.directoryContactId` });
   const debouncedSearch = useDebouncedValue(nameValue.trim(), 300);
 
-  const { data, isFetching } = useDeliveryStaffContactsQuery(
+  const { data, isFetching, isError } = useDeliveryStaffContactsQuery(
     { role, search: debouncedSearch || undefined },
-    { enabled: isOpen && searchContacts }
+    { enabled: isOpen, source: contactsSource }
   );
   const contacts = data?.data?.contacts ?? [];
   const fieldErrors = errors[name];
@@ -288,15 +289,11 @@ export function StaffContactFields({ name, role, title, searchContacts = true }:
                 id={`${listId}-name`}
                 type="text"
                 autoComplete="off"
-                {...(searchContacts
-                  ? {
-                      role: "combobox",
-                      "aria-expanded": isOpen,
-                      "aria-controls": listId,
-                      "aria-autocomplete": "list" as const,
-                      placeholder: "Type to search saved contacts",
-                    }
-                  : { placeholder: "Full name" })}
+                role="combobox"
+                aria-expanded={isOpen}
+                aria-controls={listId}
+                aria-autocomplete="list"
+                placeholder="Type to search saved contacts"
                 {...field}
                 onChange={(e) => {
                   field.onChange(e);
@@ -313,7 +310,7 @@ export function StaffContactFields({ name, role, title, searchContacts = true }:
                 className={inputClass}
               />
 
-              {searchContacts && isOpen && (
+              {isOpen && (
                 <ul
                   id={listId}
                   role="listbox"
@@ -322,6 +319,10 @@ export function StaffContactFields({ name, role, title, searchContacts = true }:
                   {isFetching && contacts.length === 0 ? (
                     <li className="flex items-center gap-2 px-4 py-2.5 text-[#637381]">
                       <Loader2 size={14} className="animate-spin" /> Searching saved contacts…
+                    </li>
+                  ) : contacts.length === 0 && isError ? (
+                    <li className="px-4 py-2.5 text-[#637381]">
+                      Couldn't load saved contacts. You can still type the details.
                     </li>
                   ) : contacts.length === 0 ? (
                     <li className="px-4 py-2.5 text-[#637381]">
@@ -699,21 +700,25 @@ function StaffReminderFields() {
  * Project manager, installer and reminder schedule for a delivery.
  * Must be rendered inside a `FormProvider` whose values include `DeliveryStaffFormValues`.
  */
-export default function DeliveryStaffFields({ searchContacts = true }: { searchContacts?: boolean }) {
+export default function DeliveryStaffFields({
+  contactsSource = "plant",
+}: {
+  contactsSource?: DeliveryStaffContactsSource;
+}) {
   return (
     <div className="space-y-6">
       <StaffContactFields
         name="projectManager"
         role="project_manager"
         title="Project Manager"
-        searchContacts={searchContacts}
+        contactsSource={contactsSource}
       />
       <div className="border-t border-gray-100" />
       <StaffContactFields
         name="installer"
         role="installer"
         title="Installer"
-        searchContacts={searchContacts}
+        contactsSource={contactsSource}
       />
       <StaffReminderFields />
     </div>

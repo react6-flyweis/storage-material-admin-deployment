@@ -85,6 +85,11 @@ export default function AddDeliverySheet({ isOpen, onOpenChange, ...formProps }:
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
       <SheetContent
+        // Escape closes an open suggestion list first, not the whole form.
+        onEscapeKeyDown={(e) => {
+          const open = e.target instanceof HTMLElement && e.target.getAttribute("aria-expanded") === "true";
+          if (open) e.preventDefault();
+        }}
         side="right"
         showCloseButton={false}
         className="w-full sm:max-w-[480px] p-0 flex flex-col bg-white border-l shadow-2xl z-50 overflow-hidden"
@@ -334,7 +339,7 @@ function AddDeliveryForm({
               </h3>
             </div>
             <FormProvider {...staffForm}>
-              <DeliveryStaffFields searchContacts={false} />
+              <DeliveryStaffFields contactsSource="construction" />
             </FormProvider>
           </form>
         </div>
