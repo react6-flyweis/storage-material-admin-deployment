@@ -141,6 +141,7 @@ const invalidateDeliveryQueries = (queryClient: QueryClient) => () => {
   void queryClient.invalidateQueries({ queryKey: ["construction", "projects-calendar"] });
   void queryClient.invalidateQueries({ queryKey: ["construction", "delivery"] });
   void queryClient.invalidateQueries({ queryKey: ["construction", "delivery-card"] });
+  void queryClient.invalidateQueries({ queryKey: ["construction", "delivery-staff-contacts"] });
   // The project calendar keeps its own list under this key.
   void queryClient.invalidateQueries({ queryKey: ["calendar-project-deliveries"] });
 };
