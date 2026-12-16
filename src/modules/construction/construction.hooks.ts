@@ -1,10 +1,12 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   getProjectsCalendar,
   getTasks,
   getDrawings,
   getDeliveries,
   getDeliveryById,
+  getConstructionDeliveryCard,
+  updateConstructionDelivery,
   getMaterialRequests,
   getMaterialRequestById,
   createTask,
@@ -32,6 +34,7 @@ import {
   type GetTasksParams,
   type CreateMaterialRequestPayload,
   type CreateDeliveryPayload,
+  type UpdateDeliveryPayload,
   type GetMaterialRequestsParams,
   type GetDeliveriesParams,
   type ReviewMaterialRequestPayload,
@@ -133,17 +136,39 @@ export function useDeliveriesQuery(params?: Parameters<typeof getDeliveries>[0])
   });
 }
 
+const invalidateDeliveryQueries = (queryClient: QueryClient) => () => {
+  void queryClient.invalidateQueries({ queryKey: ["construction", "deliveries"] });
+  void queryClient.invalidateQueries({ queryKey: ["construction", "projects-calendar"] });
+  void queryClient.invalidateQueries({ queryKey: ["construction", "delivery"] });
+  void queryClient.invalidateQueries({ queryKey: ["construction", "delivery-card"] });
+  void queryClient.invalidateQueries({ queryKey: ["construction", "delivery-staff-contacts"] });
+  // The project calendar keeps its own list under this key.
+  void queryClient.invalidateQueries({ queryKey: ["calendar-project-deliveries"] });
+};
+
 export function useCreateDeliveryMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateDeliveryPayload) => createDelivery(payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["construction", "deliveries"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["construction", "projects-calendar"],
-      });
+    onSuccess: invalidateDeliveryQueries(queryClient),
+  });
+}
+
+export function useUpdateConstructionDeliveryMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      deliveryId,
+      payload,
+    }: {
+      deliveryId: string;
+      payload: UpdateDeliveryPayload;
+    }) => updateConstructionDelivery(deliveryId, payload),
+    onSuccess: async () => {
+      invalidateDeliveryQueries(queryClient)();
+      await queryClient
+        .invalidateQueries({ queryKey: ["construction", "delivery-card"] })
+        .catch(() => undefined);
     },
   });
 }
@@ -152,6 +177,14 @@ export function useDeliveryDetailsQuery(deliveryId: string | null) {
   return useQuery({
     queryKey: ["construction", "delivery", deliveryId],
     queryFn: () => getDeliveryById(deliveryId!),
+    enabled: Boolean(deliveryId),
+  });
+}
+
+export function useConstructionDeliveryCardQuery(deliveryId: string | null) {
+  return useQuery({
+    queryKey: ["construction", "delivery-card", deliveryId],
+    queryFn: () => getConstructionDeliveryCard(deliveryId!),
     enabled: Boolean(deliveryId),
   });
 }

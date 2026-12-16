@@ -14,6 +14,7 @@ import {
 import {
   getDeliveryStaffContacts,
   type GetDeliveryStaffContactsParams,
+  type DeliveryStaffContactsSource,
 } from "./delivery-staff.api";
 
 export function useDeliveriesQuery(
@@ -81,13 +82,14 @@ export function useDeliveryDocumentsQuery(
 
 export function useDeliveryStaffContactsQuery(
   params: GetDeliveryStaffContactsParams,
-  options?: { enabled?: boolean }
+  options?: { enabled?: boolean; source?: DeliveryStaffContactsSource }
 ) {
+  const { source = "plant", enabled } = options ?? {};
   return useQuery({
-    queryKey: ["plant", "delivery-staff-contacts", params],
-    queryFn: () => getDeliveryStaffContacts(params),
+    queryKey: [source, "delivery-staff-contacts", params],
+    queryFn: () => getDeliveryStaffContacts(params, source),
     staleTime: 60 * 1000,
     placeholderData: keepPreviousData,
-    ...options,
+    enabled,
   });
 }

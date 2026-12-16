@@ -1,4 +1,5 @@
 import { apiClient } from "@/modules/auth/auth.api";
+import type { DeliveryStaffContact, StaffReminder } from "@/modules/plant/delivery-staff.api";
 
 export interface ProjectCalendarItem {
   _id: string;
@@ -343,6 +344,9 @@ export interface CreateDeliveryPayload {
   deliveryDate: string;
   description?: string;
   notes?: string;
+  projectManager?: DeliveryStaffContact;
+  installer?: DeliveryStaffContact;
+  staffReminder?: StaffReminder;
 }
 
 export interface CreateDeliveryResponse {
@@ -354,6 +358,28 @@ export interface CreateDeliveryResponse {
 export async function createDelivery(payload: CreateDeliveryPayload) {
   const response = await apiClient.post<CreateDeliveryResponse>(
     `/api/admin/construction/projects-calendar/deliveries`,
+    payload
+  );
+  return response.data;
+}
+
+export interface UpdateDeliveryPayload {
+  title?: string;
+  sectionLocation?: string;
+  deliveryDate?: string;
+  description?: string;
+  notes?: string;
+  projectManager?: DeliveryStaffContact;
+  installer?: DeliveryStaffContact;
+  staffReminder?: StaffReminder;
+}
+
+export async function updateConstructionDelivery(
+  deliveryId: string,
+  payload: UpdateDeliveryPayload
+) {
+  const response = await apiClient.patch<{ success: boolean; message: string }>(
+    `/api/construction/deliveries/${deliveryId}`,
     payload
   );
   return response.data;
@@ -382,6 +408,42 @@ export interface SingleDeliveryResponse {
 export async function getDeliveryById(deliveryId: string) {
   const response = await apiClient.get<SingleDeliveryResponse>(
     `/api/admin/construction/deliveries/${deliveryId}`
+  );
+  return response.data;
+}
+
+export interface ConstructionDeliveryCard {
+  deliveryId: string;
+  deliveryNumber?: string;
+  status?: string;
+  title?: string;
+  loadDescription?: string;
+  description?: string;
+  deliveryLocation?: string;
+  stagingArea?: string;
+  schedule?: { deliveryDate?: string };
+  projectManager?: DeliveryStaffContact | null;
+  installer?: DeliveryStaffContact | null;
+  staffReminder?: StaffReminder | null;
+  project?: DeliveryProject;
+}
+
+export interface ConstructionDeliveryCardResponse {
+  success: boolean;
+  message: string;
+  data: {
+    delivery?: {
+      projectManager?: DeliveryStaffContact | null;
+      installer?: DeliveryStaffContact | null;
+      staffReminder?: StaffReminder | null;
+    };
+    card: ConstructionDeliveryCard;
+  };
+}
+
+export async function getConstructionDeliveryCard(deliveryId: string) {
+  const response = await apiClient.get<ConstructionDeliveryCardResponse>(
+    `/api/construction/deliveries/${deliveryId}`
   );
   return response.data;
 }

@@ -1,14 +1,66 @@
 import { useState } from "react";
+import { FormProvider, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
 import {
   Sheet,
   SheetContent,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Upload, CalendarIcon, X, Loader2 } from "lucide-react";
+import { CalendarIcon, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import type { ProjectCalendarItem } from "../../construction.api";
-import { useCreateDeliveryMutation } from "../../construction.hooks";
+import type {
+  ConstructionDeliveryCard,
+  ProjectCalendarItem,
+  UpdateDeliveryPayload,
+} from "../../construction.api";
+import {
+  useCreateDeliveryMutation,
+  useUpdateConstructionDeliveryMutation,
+} from "../../construction.hooks";
 import ProjectSelector from "../common/ProjectSelector";
+import DeliveryStaffFields, {
+  buildDeliveryStaffPayload,
+  deliveryStaffShape,
+  getDeliveryStaffFormValues,
+  type DeliveryStaffFormValues,
+} from "@/plant/components/DeliveryStaffFields";
+import type { DeliveryStaffContact } from "@/modules/plant/delivery-staff.api";
+import { toDateInputValue } from "@/utils/deliveryDate";
+
+const deliveryStaffSchema = z.object(deliveryStaffShape);
+
+const hasStaffContact = (contact: DeliveryStaffContact) =>
+  Boolean(contact.name || contact.phone || contact.email);
+
+const getEditableFields = (delivery: ConstructionDeliveryCard) => ({
+  title: delivery.title || delivery.loadDescription || "",
+  sectionLocation: delivery.deliveryLocation || "",
+  deliveryDate: toDateInputValue(delivery.schedule?.deliveryDate),
+  description: delivery.description || "",
+  notes: delivery.stagingArea || "",
+});
+
+/** Only what differs from the saved delivery; cleared text is sent as "". */
+const getChangedFields = (
+  delivery: ConstructionDeliveryCard,
+  next: Required<UpdateDeliveryPayload>
+): UpdateDeliveryPayload => {
+  const saved: Required<UpdateDeliveryPayload> = {
+    ...getEditableFields(delivery),
+    ...buildDeliveryStaffPayload(getDeliveryStaffFormValues(delivery)),
+  };
+  const changed: UpdateDeliveryPayload = Object.fromEntries(
+    (Object.keys(next) as (keyof UpdateDeliveryPayload)[])
+      .filter((key) => JSON.stringify(next[key]) !== JSON.stringify(saved[key]))
+      .map((key) => [key, next[key]])
+  );
+
+  if (!delivery.staffReminder && (changed.projectManager || changed.installer)) {
+    changed.staffReminder = next.staffReminder;
+  }
+  return changed;
+};
 
 interface AddDeliveryFormValues {
   title: string;
@@ -25,44 +77,92 @@ interface AddDeliverySheetProps {
   projects?: ProjectCalendarItem[];
   defaultDate?: string;
   onSave?: (deliveryData: AddDeliveryFormValues) => void;
+  /** Delivery to edit; leave out to add a new one. */
+  delivery?: ConstructionDeliveryCard;
 }
 
-export default function AddDeliverySheet({
-  isOpen,
+export default function AddDeliverySheet({ isOpen, onOpenChange, ...formProps }: AddDeliverySheetProps) {
+  return (
+    <Sheet open={isOpen} onOpenChange={onOpenChange}>
+      <SheetContent
+        // Escape closes an open suggestion list first, not the whole form.
+        onEscapeKeyDown={(e) => {
+          const open = e.target instanceof HTMLElement && e.target.getAttribute("aria-expanded") === "true";
+          if (open) e.preventDefault();
+        }}
+        side="right"
+        showCloseButton={false}
+        className="w-full sm:max-w-[480px] p-0 flex flex-col bg-white border-l shadow-2xl z-50 overflow-hidden"
+      >
+        <AddDeliveryForm onOpenChange={onOpenChange} {...formProps} />
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+type AddDeliveryFormProps = Omit<AddDeliverySheetProps, "isOpen">;
+
+function AddDeliveryForm({
   onOpenChange,
   defaultDate = "2026-08-15",
   onSave,
-}: AddDeliverySheetProps) {
-  const [title, setTitle] = useState("");
+  delivery: openedDelivery,
+}: AddDeliveryFormProps) {
+  const [delivery] = useState(openedDelivery);
+  const isEdit = Boolean(delivery);
+  const initial = delivery ? getEditableFields(delivery) : null;
+  const [title, setTitle] = useState(initial?.title ?? "");
   const [selectedLeadId, setSelectedLeadId] = useState("");
-  const [sectionLocation, setSectionLocation] = useState("");
-  const [deliveryDate, setDeliveryDate] = useState(defaultDate);
-  const [description, setDescription] = useState("");
-  const [notes, setNotes] = useState("");
+  const [sectionLocation, setSectionLocation] = useState(initial?.sectionLocation ?? "");
+  const [deliveryDate, setDeliveryDate] = useState(initial ? initial.deliveryDate : defaultDate);
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [notes, setNotes] = useState(initial?.notes ?? "");
+
+  const staffForm = useForm<DeliveryStaffFormValues>({
+    resolver: zodResolver(deliveryStaffSchema),
+    defaultValues: getDeliveryStaffFormValues(delivery),
+    mode: "onTouched",
+  });
 
   const createDeliveryMutation = useCreateDeliveryMutation();
+  const updateDeliveryMutation = useUpdateConstructionDeliveryMutation();
+  const isPending = createDeliveryMutation.isPending || updateDeliveryMutation.isPending;
 
-  const resetForm = () => {
-    setTitle("");
-    setSelectedLeadId("");
-    setSectionLocation("");
-    setDeliveryDate(defaultDate || "2026-08-15");
-    setDescription("");
-    setNotes("");
+  const handleClose = () => {
+    onOpenChange(false);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const onSaved = (message: string, staff: ReturnType<typeof buildDeliveryStaffPayload>) => {
+    const willRemind =
+      staff.staffReminder.enabled !== false &&
+      [staff.projectManager, staff.installer].some((c) => c.phone || c.email);
+    toast.success(
+      willRemind
+        ? `${message}. Reminders to the project manager and installer are sent automatically.`
+        : message
+    );
+  };
+
+  const onError = (err: unknown) => {
+    const errorMsg =
+      (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ||
+      (err as { message?: string })?.message ||
+      `Failed to ${isEdit ? "update" : "add"} delivery`;
+    toast.error(errorMsg);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!title.trim()) {
+    if (!isEdit && !title.trim()) {
       toast.error("Title is required");
       return;
     }
-    if (!selectedLeadId) {
+    if (!isEdit && !selectedLeadId) {
       toast.error("Please select a project");
       return;
     }
-    if (!sectionLocation.trim()) {
+    if (!isEdit && !sectionLocation.trim()) {
       toast.error("Section/Location is required");
       return;
     }
@@ -70,56 +170,65 @@ export default function AddDeliverySheet({
       toast.error("Delivery date is required");
       return;
     }
+    if (!(await staffForm.trigger(undefined, { shouldFocus: true }))) return;
 
-    const payload = {
+    const staff = buildDeliveryStaffPayload(staffForm.getValues());
+    const fields = {
       title: title.trim(),
-      leadId: selectedLeadId,
       sectionLocation: sectionLocation.trim(),
       deliveryDate,
       description: description.trim(),
       notes: notes.trim(),
     };
 
+    if (delivery) {
+      const payload = getChangedFields(delivery, { ...fields, ...staff });
+      if (Object.keys(payload).length === 0) {
+        toast("No changes to save");
+        return;
+      }
+      updateDeliveryMutation.mutate(
+        { deliveryId: delivery.deliveryId, payload },
+        {
+          onSuccess: (res) => {
+            onSaved(res?.message || "Delivery updated", staff);
+            onOpenChange(false);
+          },
+          onError,
+        }
+      );
+      return;
+    }
+
+    const payload = {
+      ...fields,
+      leadId: selectedLeadId,
+      ...(hasStaffContact(staff.projectManager) && { projectManager: staff.projectManager }),
+      ...(hasStaffContact(staff.installer) && { installer: staff.installer }),
+      staffReminder: staff.staffReminder,
+    };
+
     createDeliveryMutation.mutate(payload, {
       onSuccess: (res) => {
-        toast.success(res?.message || "Delivery added successfully!");
-        if (onSave) {
-          onSave(payload);
-        }
-        resetForm();
+        onSaved(res?.message || "Delivery added successfully!", staff);
+        onSave?.({ ...fields, leadId: selectedLeadId });
         onOpenChange(false);
       },
-      onError: (err: unknown) => {
-        const errorMsg =
-          (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ||
-          (err as { message?: string })?.message ||
-          "Failed to add delivery";
-        toast.error(errorMsg);
-      },
+      onError,
     });
   };
 
-  const handleClose = () => {
-    resetForm();
-    onOpenChange(false);
-  };
-
   return (
-    <Sheet open={isOpen} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        showCloseButton={false}
-        className="w-full sm:max-w-[480px] p-0 flex flex-col bg-white border-l shadow-2xl z-50 overflow-hidden"
-      >
+    <>
         {/* Custom Header matching visual design with close icon */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <SheetTitle className="text-xl font-bold text-gray-900">
-            Add Delivery
+            {isEdit ? "Edit Delivery" : "Add Delivery"}
           </SheetTitle>
           <button
             type="button"
             onClick={handleClose}
-            disabled={createDeliveryMutation.isPending}
+            disabled={isPending}
             className="text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-md"
           >
             <X className="w-5 h-5" />
@@ -136,7 +245,7 @@ export default function AddDeliverySheet({
             {/* Title */}
             <div>
               <label className="block text-sm font-semibold text-gray-900 mb-1.5">
-                Title <span className="text-red-500">*</span>
+                Title {!isEdit && <span className="text-red-500">*</span>}
               </label>
               <input
                 type="text"
@@ -150,19 +259,25 @@ export default function AddDeliverySheet({
             {/* Project Dropdown */}
             <div>
               <label className="block text-sm font-semibold text-gray-900 mb-1.5">
-                Project <span className="text-red-500">*</span>
+                Project {!isEdit && <span className="text-red-500">*</span>}
               </label>
-              <ProjectSelector
-                value={selectedLeadId}
-                onValueChange={setSelectedLeadId}
-                placeholder="Select Project"
-              />
+              {delivery ? (
+                <p className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-gray-700">
+                  {delivery.project?.projectName || delivery.project?.jobId || "—"}
+                </p>
+              ) : (
+                <ProjectSelector
+                  value={selectedLeadId}
+                  onValueChange={setSelectedLeadId}
+                  placeholder="Select Project"
+                />
+              )}
             </div>
 
             {/* Section/Location */}
             <div>
               <label className="block text-sm font-semibold text-gray-900 mb-1.5">
-                Section/Location <span className="text-red-500">*</span>
+                Section/Location {!isEdit && <span className="text-red-500">*</span>}
               </label>
               <input
                 type="text"
@@ -217,19 +332,15 @@ export default function AddDeliverySheet({
               />
             </div>
 
-            {/* Attachments (optional) */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-900 mb-1.5">
-                Attachments (optional)
-              </label>
-              <div className="border border-gray-200 rounded-lg p-6 flex flex-col items-center justify-center bg-white cursor-pointer hover:bg-gray-50/50 transition-colors">
-                <Upload className="w-6 h-6 text-gray-700 mb-2" />
-                <p className="text-xs font-semibold text-gray-700">
-                  Click to Upload{" "}
-                  <span className="font-normal text-gray-400">or drag and drop</span>
-                </p>
-              </div>
+            {/* Project manager, installer and reminders */}
+            <div className="border-b border-gray-100 pb-3 pt-2">
+              <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+                Delivery Staff &amp; Reminders
+              </h3>
             </div>
+            <FormProvider {...staffForm}>
+              <DeliveryStaffFields contactsSource="construction" />
+            </FormProvider>
           </form>
         </div>
 
@@ -238,7 +349,7 @@ export default function AddDeliverySheet({
           <button
             type="button"
             onClick={handleClose}
-            disabled={createDeliveryMutation.isPending}
+            disabled={isPending}
             className="w-full py-2.5 px-4 border border-gray-200 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors text-center disabled:opacity-50"
           >
             Cancel
@@ -246,16 +357,15 @@ export default function AddDeliverySheet({
           <button
             type="submit"
             form="add-delivery-form"
-            disabled={createDeliveryMutation.isPending}
+            disabled={isPending}
             className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm transition-colors text-center disabled:opacity-50 flex items-center justify-center gap-2"
           >
-            {createDeliveryMutation.isPending && (
+            {isPending && (
               <Loader2 className="w-4 h-4 animate-spin" />
             )}
-            Save Delivery
+            {isEdit ? "Save Changes" : "Save Delivery"}
           </button>
         </div>
-      </SheetContent>
-    </Sheet>
+    </>
   );
 }
