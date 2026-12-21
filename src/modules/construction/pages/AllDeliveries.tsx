@@ -12,6 +12,7 @@ import {
 import type { ApiDeliveryItem } from "../construction.api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DeliveryDetailsDialog } from "../components/DeliveryDetailsDialog";
+import { parseDeliveryDate } from "@/utils/deliveryDate";
 import SuccessModal from "../components/common/SuccessModal";
 
 const statusStyles: Record<string, string> = {
@@ -52,7 +53,7 @@ const qrStatusOptions = [
 function formatDate(dateStr?: string) {
   if (!dateStr) return "—";
   try {
-    const d = new Date(dateStr);
+    const d = parseDeliveryDate(dateStr);
     if (isNaN(d.getTime())) return dateStr;
     return d.toLocaleDateString("en-US", {
       month: "short",

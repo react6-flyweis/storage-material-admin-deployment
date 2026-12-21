@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { getScoreTone } from "@/modules/leads/score-range";
 import {
   MessageSquare,
   Eye,
@@ -73,19 +74,13 @@ interface LeadsListProps {
   onRowsPerPageChange?: (newLimit: number) => void;
 }
 
-const getScoreColorClass = (score: number) => {
-  if (score < 30) return "bg-blue-500";
-  if (score < 50) return "bg-green-500";
-  if (score < 80) return "bg-amber-500";
-  return "bg-red-500";
-};
+const getScoreColorClass = (score: number) => getScoreTone(score).bar;
 
-const getScoreTextColorClass = (score: number) => {
-  if (score < 30) return "text-blue-600";
-  if (score < 50) return "text-green-600";
-  if (score < 80) return "text-amber-600";
-  return "text-red-600";
-};
+// From 80 the fill runs under the number, so centre it in white on the fill.
+const getScoreTextColorClass = (score: number) =>
+  score >= 80
+    ? "left-1/2 -translate-x-1/2 text-white"
+    : `right-3 ${getScoreTone(score).text}`;
 
 export default function LeadsList({
   leads,
@@ -170,19 +165,25 @@ export default function LeadsList({
                     />
                   </TableCell>
                   <TableCell className="px-4 py-3">
-                    <div className="flex flex-col">
-                      <span className="font-medium text-[13px] text-gray-900 text-nowrap whitespace-nowrap">
+                    <div className="flex flex-col max-w-[360px]">
+                      <span
+                        className="font-medium text-[13px] text-gray-900 truncate"
+                        title={lead.customerName}
+                      >
                         {lead.customerName}
                       </span>
                       {lead.name && (
-                        <span className="text-[12px] text-gray-500 text-nowrap mt-0.5">
+                        <span
+                          className="text-[12px] text-gray-500 truncate mt-0.5"
+                          title={lead.name}
+                        >
                           {lead.name}
                         </span>
                       )}
                       <span className="text-[12px] text-gray-500 text-nowrap mt-0.5">
                         {lead.id}
                       </span>
-                      <div className="flex items-center gap-1.5 mt-0.5">
+                      <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
                         <Badge
                           variant="outline"
                           className="text-[11px] font-normal px-1.5 py-0 border-slate-300 text-slate-700 bg-slate-50"
@@ -198,7 +199,10 @@ export default function LeadsList({
                             />
                           ) : null;
                         })()}
-                        <span className="text-xs text-gray-500">
+                        <span
+                          className="text-xs text-gray-500 truncate min-w-0"
+                          title={`${lead.workshop || "-"} · ${lead.category || "-"}`}
+                        >
                           · {lead.workshop || "-"} · {lead.category || "-"}
                         </span>
                       </div>
@@ -264,7 +268,7 @@ export default function LeadsList({
                         />
                         <span
                           className={cn(
-                            "absolute right-3 text-[11px] font-bold",
+                            "absolute text-[11px] font-bold",
                             getScoreTextColorClass(lead.score),
                           )}
                         >

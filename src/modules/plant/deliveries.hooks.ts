@@ -1,4 +1,4 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import {
   getDeliveries,
   getDeliveriesStats,
@@ -11,6 +11,11 @@ import {
   type ExportDeliveriesParams,
   type SendDeliveryReminderPayload,
 } from "./deliveries.api";
+import {
+  getDeliveryStaffContacts,
+  type GetDeliveryStaffContactsParams,
+  type DeliveryStaffContactsSource,
+} from "./delivery-staff.api";
 
 export function useDeliveriesQuery(
   params?: GetDeliveriesParams,
@@ -74,3 +79,17 @@ export function useDeliveryDocumentsQuery(
   });
 }
 
+
+export function useDeliveryStaffContactsQuery(
+  params: GetDeliveryStaffContactsParams,
+  options?: { enabled?: boolean; source?: DeliveryStaffContactsSource }
+) {
+  const { source = "plant", enabled } = options ?? {};
+  return useQuery({
+    queryKey: [source, "delivery-staff-contacts", params],
+    queryFn: () => getDeliveryStaffContacts(params, source),
+    staleTime: 60 * 1000,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}

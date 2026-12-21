@@ -1,4 +1,5 @@
 import { apiClient } from "@/modules/auth/auth.api";
+import type { LeadListFilters } from "./score-range";
 import type { InstallAddress } from "@/types/address.types";
 export type { InstallAddress } from "@/types/address.types";
 
@@ -151,6 +152,7 @@ export type AdminLeadsData = {
   total: number;
   page: number;
   limit: number;
+  listFilters?: LeadListFilters;
 };
 
 export type LeadsStatsResponse = {
@@ -509,6 +511,15 @@ export async function getLeadDetailProvider(leadId: string) {
   return response.data;
 }
 
+/** Media on a chat message (Messenger inbound). */
+export type ChatAttachment = {
+  type: "image" | "video" | "audio" | "file";
+  /** S3 public URL when AWS is configured; otherwise a short-lived Facebook CDN URL. */
+  url: string;
+  title?: string;
+  mimeType?: string;
+};
+
 export type ChatMessage = {
   _id: string;
   leadId: string;
@@ -528,6 +539,10 @@ export type ChatMessage = {
   sourceLabel?: "Website" | "Facebook" | "Phone" | "Meta lead ad" | string;
   callSessionId?: string | null;
   channel?: string | null;
+  /** Images / files / video the customer sent. Missing on older rows — treat as []. */
+  attachments?: ChatAttachment[];
+  /** http(s) URLs the server parsed out of `content`. Missing on older rows — treat as []. */
+  links?: string[];
 };
 
 export type ChatStatusData = {
@@ -743,8 +758,10 @@ export type ExportLeadsResponse = {
   };
 };
 
-export async function exportLeadsProvider() {
-  const response = await apiClient.get<ExportLeadsResponse>("/api/admin/leads/export/excel");
+export async function exportLeadsProvider(filters?: Record<string, unknown>) {
+  const response = await apiClient.get<ExportLeadsResponse>("/api/admin/leads/export/excel", {
+    params: filters,
+  });
   return response.data;
 }
 
