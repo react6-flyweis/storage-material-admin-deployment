@@ -1,4 +1,4 @@
-import type { Meeting } from "./meetings.api";
+import type { AdminMeeting as Meeting } from "./meetings.api";
 
 /** The API stores `"offline"`; older records / requests may say `"in-person"`. */
 export function isOnlineMeeting(mode?: string | null) {
