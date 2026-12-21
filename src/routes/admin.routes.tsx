@@ -107,6 +107,7 @@ const OrderLifecycle = lazy(
   () => import("@/pages/leads/actions/order-lifecycle"),
 );
 const LeadDocuments = lazy(() => import("@/pages/leads/actions/documents"));
+const LeadAgreement = lazy(() => import("@/pages/leads/actions/agreement"));
 const LeadChats = lazy(() => import("@/pages/leads/actions/chats"));
 const AddNewLead = lazy(() => import("@/pages/leads/add-new-lead"));
 const EditLead = lazy(() => import("@/pages/leads/edit-lead"));
@@ -480,6 +481,7 @@ export const adminRoutes: RouteObject[] = [
                   { path: "call-history", element: <CallHistory /> },
                   { path: "order-lifecycle", element: <OrderLifecycle /> },
                   { path: "documents", element: <LeadDocuments /> },
+                  { path: "agreement", element: <LeadAgreement /> },
                   { path: "chats-ui", element: <LeadChats /> },
                   { path: "edit", element: <EditLead /> },
                   { path: "timeline", element: <SingleLeadTimelinePage /> },
