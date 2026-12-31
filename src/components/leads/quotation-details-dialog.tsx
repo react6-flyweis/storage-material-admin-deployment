@@ -70,19 +70,11 @@ export default function QuotationDetailsDialog({
       ? `${quotation.sqft} sq ft`
       : "N/A";
 
-  const calculatedSqft =
-    quotation.width && quotation.length
-      ? quotation.width * quotation.length
-      : null;
-  const displaySqft = quotation.sqft
-    ? `${quotation.sqft} sq ft`
-    : calculatedSqft
-    ? `${calculatedSqft.toLocaleString()} sq ft`
+  const displaySqft = quotation.totalArea
+    ? `${quotation.totalArea.toLocaleString()} sq ft`
     : null;
 
-  const psfValue =
-    quotation.psf ||
-    (calculatedSqft && price ? (price / calculatedSqft).toFixed(2) : null);
+  const psfValue = quotation.psf ?? null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
