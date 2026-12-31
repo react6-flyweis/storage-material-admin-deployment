@@ -350,16 +350,45 @@ export default function CarrierInvoicePreview() {
             <div className="space-y-6">
               <div className="flex items-center gap-2">
                 <div className="flex items-center shrink-0">
-                  <img src={logo} alt="Logo" className="h-12 object-contain" />
+                  {invoice?.companyBrand === "SM" ? (
+                    <div className="flex flex-col">
+                      <span className="text-lg font-black tracking-tight text-[#04296B] uppercase leading-none">
+                        Storage Materials
+                      </span>
+                      <span className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mt-0.5">
+                        Steel Investments LLC
+                      </span>
+                    </div>
+                  ) : (
+                    <img src={logo} alt="Steel Building Depot Logo" className="h-12 object-contain" />
+                  )}
                 </div>
               </div>
 
-              <div className="text-xs text-gray-500 leading-relaxed">
-                1851 Madison Ave Suite 300
-                <br />
-                Council Bluffs, IA 51503
-                <br />
-                United States
+              <div>
+                <h2 className="text-xs font-bold text-gray-800 uppercase tracking-wide mb-1">
+                  {invoice?.company?.name ||
+                    (invoice?.companyBrand === "SM"
+                      ? "STORAGE MATERIALS"
+                      : "STEEL BUILDING DEPOT")}
+                </h2>
+                <div className="text-xs text-gray-500 leading-relaxed">
+                  {(invoice?.company?.addressLines &&
+                  invoice.company.addressLines.length > 0
+                    ? invoice.company.addressLines
+                    : [
+                        "1851 Madison Ave Suite 300",
+                        "Council Bluffs, IA 51503",
+                        "United States",
+                      ]
+                  ).map((line, i) => (
+                    <div key={i}>{line}</div>
+                  ))}
+                  {invoice?.company?.email && <div>{invoice.company.email}</div>}
+                  {invoice?.company?.website && (
+                    <div>{invoice.company.website}</div>
+                  )}
+                </div>
               </div>
 
               {carrierName && (

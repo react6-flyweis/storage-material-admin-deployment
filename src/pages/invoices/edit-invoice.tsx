@@ -139,6 +139,7 @@ export default function EditInvoice() {
   const isEditMode = id && id !== "new";
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [companyBrand, setCompanyBrand] = useState<"SBD" | "SM">("SBD");
   const createInvoiceMutation = useCreateInvoiceMutation();
   const updateInvoiceMutation = useUpdateInvoiceMutation();
   const createPaymentScheduleMutation = useCreatePaymentScheduleMutation();
@@ -254,6 +255,7 @@ export default function EditInvoice() {
   useEffect(() => {
     if (isEditMode && invoiceDetailRes?.success && invoiceDetailRes.data?.invoice) {
       const inv = invoiceDetailRes.data.invoice;
+      setCompanyBrand(inv.companyBrand === "SM" ? "SM" : "SBD");
       const targetLeadId =
         typeof inv.leadId === "object" && inv.leadId !== null
           ? inv.leadId._id
@@ -589,6 +591,7 @@ export default function EditInvoice() {
       billingAddress: billingAddressPayload,
       recipientAddress: recipientAddressPayload,
       bankDetails: bankDetailsPayload,
+      companyBrand,
     };
   };
 
@@ -730,7 +733,72 @@ export default function EditInvoice() {
         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
           Invoice#{invoiceNumber}
         </h1>
-        <div className="flex items-center gap-3 ml-auto">
+        <div className="flex flex-wrap items-center gap-3 ml-auto">
+          {(() => {
+            const isPaid =
+              invoiceDetailRes?.data?.invoice?.status?.toLowerCase() === "paid";
+            return (
+              <div
+                className="inline-flex items-center rounded-md border border-gray-200 bg-gray-100 p-0.5"
+                title={
+                  isPaid
+                    ? "Paid invoices can't change company"
+                    : "Switch invoice company brand"
+                }
+              >
+                {(
+                  [
+                    { value: "SBD", label: "Steel Building Depot" },
+                    { value: "SM", label: "Storage Materials" },
+                  ] as const
+                ).map((option) => {
+                  const isActive = companyBrand === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      disabled={isPaid || updateInvoiceMutation.isPending}
+                      onClick={async () => {
+                        if (companyBrand === option.value || isPaid) return;
+                        if (isEditMode && id) {
+                          try {
+                            await updateInvoiceMutation.mutateAsync({
+                              invoiceId: id,
+                              companyBrand: option.value,
+                            });
+                            setCompanyBrand(option.value);
+                            setValue(
+                              "billingAddress.companyName",
+                              option.value === "SM"
+                                ? "STORAGE MATERIALS"
+                                : "STEEL BUILDING DEPOT",
+                            );
+                            toast.success(
+                              `Switched invoice to ${option.label}`,
+                            );
+                          } catch (err: any) {
+                            toast.error(
+                              err?.response?.data?.message ||
+                                "Failed to update invoice company",
+                            );
+                          }
+                        } else {
+                          setCompanyBrand(option.value);
+                        }
+                      }}
+                      className={`px-3 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                        isActive
+                          ? "bg-white text-gray-900 shadow-xs"
+                          : "text-gray-600 hover:text-gray-900"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
           <Button
             variant="outline"
             onClick={() => goBack()}
@@ -767,7 +835,18 @@ export default function EditInvoice() {
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <div className="flex items-center shrink-0">
-                <img src={steelLogo} alt="The Steel" className="h-10" />
+                {companyBrand === "SM" ? (
+                  <div className="flex flex-col">
+                    <span className="text-lg font-black tracking-tight text-[#04296B] uppercase leading-none">
+                      Storage Materials
+                    </span>
+                    <span className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mt-0.5">
+                      Steel Investments LLC
+                    </span>
+                  </div>
+                ) : (
+                  <img src={steelLogo} alt="Steel Building Depot" className="h-10" />
+                )}
               </div>
             </div>
 

@@ -34,6 +34,7 @@ import {
   type CreateInvoicePayload,
   type UpdateInvoicePayload,
   type UpdateInvoiceBillingPayload,
+  type InvoiceCompanyBrand,
   type GetInvoicesParams,
   type GetVendorInvoicesParams,
   type GetCarrierInvoicesParams,
@@ -330,10 +331,18 @@ export function useAddPayableInvoiceCommentMutation() {
   });
 }
 
-export function useInvoiceBillingDefaultsQuery(leadId?: string) {
+export function useInvoiceBillingDefaultsQuery(
+  leadId?: string,
+  companyBrand?: InvoiceCompanyBrand,
+) {
   return useQuery({
-    queryKey: ["invoices", "billing-defaults", leadId || "general"],
-    queryFn: () => getInvoiceBillingDefaultsProvider(leadId),
+    queryKey: [
+      "invoices",
+      "billing-defaults",
+      leadId || "general",
+      companyBrand || "default",
+    ],
+    queryFn: () => getInvoiceBillingDefaultsProvider(leadId, companyBrand),
     staleTime: 5 * 60 * 1000,
   });
 }

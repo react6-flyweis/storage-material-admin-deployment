@@ -122,14 +122,38 @@ export default function InvoicePreview() {
   const deposit = invoiceData?.depositAmount ?? 0;
   const discount = invoiceData?.discount ?? 0;
 
+  const brand =
+    invoiceData?.companyBrand === "SM" || invoiceData?.company?.key === "SM"
+      ? "SM"
+      : "SBD";
   const sellerAddress =
     invoiceData?.billingAddress || fallbackState?.billingAddress;
   const sellerCompanyName =
-    sellerAddress?.companyName || "STEEL BUILDING DEPOT";
-  const sellerLines = getAddressLines(
-    sellerAddress,
-    DEFAULT_COMPANY_ADDRESS_LINES,
-  );
+    invoiceData?.company?.name ||
+    sellerAddress?.companyName ||
+    (brand === "SM" ? "STORAGE MATERIALS" : "STEEL BUILDING DEPOT");
+  const brandEmail =
+    invoiceData?.company?.email ||
+    (brand === "SM"
+      ? "travis@storagematerials.com"
+      : "info@steelbuildingdepot.com");
+  const brandWebsite =
+    invoiceData?.company?.website ||
+    (brand === "SM"
+      ? "www.storagematerials.com"
+      : "www.steelbuildingdepot.com");
+  const baseAddressLines =
+    invoiceData?.company?.addressLines &&
+    invoiceData.company.addressLines.length > 0
+      ? invoiceData.company.addressLines
+      : getAddressLines(sellerAddress, DEFAULT_COMPANY_ADDRESS_LINES.slice(0, 3));
+  const sellerLines = [
+    ...baseAddressLines.filter(
+      (l) => l !== brandEmail && l !== brandWebsite,
+    ),
+    brandEmail,
+    brandWebsite,
+  ];
 
   const recipientAddress =
     invoiceData?.recipientAddress || fallbackState?.recipientAddress;
@@ -402,11 +426,28 @@ export default function InvoicePreview() {
             <div className="space-y-4">
               <div className="flex items-center gap-2">
                 <div className="flex items-center shrink-0">
-                  <img
-                    src={logo}
-                    alt="Logo"
-                    className="h-10 max-w-56 object-contain object-left"
-                  />
+                  {invoiceData?.company?.logoUrl ? (
+                    <img
+                      src={invoiceData.company.logoUrl}
+                      alt={sellerCompanyName}
+                      className="h-10 max-w-56 object-contain object-left"
+                    />
+                  ) : brand === "SM" ? (
+                    <div className="flex flex-col">
+                      <span className="text-lg font-black tracking-tight text-[#04296B] uppercase leading-none">
+                        Storage Materials
+                      </span>
+                      <span className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mt-0.5">
+                        Steel Investments LLC
+                      </span>
+                    </div>
+                  ) : (
+                    <img
+                      src={logo}
+                      alt="Steel Building Depot Logo"
+                      className="h-10 max-w-56 object-contain object-left"
+                    />
+                  )}
                 </div>
               </div>
 
