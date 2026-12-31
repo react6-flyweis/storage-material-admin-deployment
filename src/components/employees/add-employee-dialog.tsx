@@ -5,6 +5,7 @@ import { useForm, Controller } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import SuccessDialog from "@/components/success-dialog";
 import { useCreateAdminEmployeeMutation } from "@/modules/employees/employees.hooks";
+import { useRolesQuery } from "@/modules/roles/roles.hooks";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -19,7 +20,9 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -93,7 +96,7 @@ const defaultFormValues: AddEmployeeForm = {
   name: "",
   email: "",
   phone: "",
-  role: "Employee",
+  role: "",
   status: "active",
   password: "",
   confirmPassword: "",
@@ -125,7 +128,7 @@ export function AddEmployeeDialog({
       name: "",
       email: "",
       phone: "",
-      role: "Employee",
+      role: "",
       status: "active",
       password: "",
       confirmPassword: "",
@@ -145,15 +148,23 @@ export function AddEmployeeDialog({
   };
 
   const createEmployeeMutation = useCreateAdminEmployeeMutation();
+  const { data: rolesResponse } = useRolesQuery();
+  const customRoles = (rolesResponse?.data?.roles ?? []).filter(
+    (role) => !role.isSystem,
+  );
 
   const onSubmit = (data: AddEmployeeForm) => {
+    const formattedRole = data.role.startsWith("custom:")
+      ? data.role
+      : data.role.toLowerCase();
+
     createEmployeeMutation.mutate(
       {
         name: data.name,
         email: data.email,
         password: data.password,
         phone: data.phone,
-        role: data.role.toLowerCase(), // The API might expect lower case role
+        role: formattedRole,
         isActive: data.status ? data.status === "active" : true,
         permissions: data.permissions,
       },
@@ -279,11 +290,26 @@ export function AddEmployeeDialog({
                       <SelectValue placeholder="Select role" />
                     </SelectTrigger>
                     <SelectContent>
-                      {/* <SelectItem value="admin">Admin</SelectItem> */}
-                      <SelectItem value="sales">Sales</SelectItem>
-                      <SelectItem value="construction">Construction</SelectItem>
-                      <SelectItem value="plant">Plant</SelectItem>
-                      <SelectItem value="account">Account</SelectItem>
+                      <SelectGroup>
+                        <SelectLabel>Panel roles</SelectLabel>
+                        <SelectItem value="sales">Sales</SelectItem>
+                        <SelectItem value="construction">Construction</SelectItem>
+                        <SelectItem value="plant">Plant</SelectItem>
+                        <SelectItem value="account">Account</SelectItem>
+                      </SelectGroup>
+                      {customRoles.length > 0 && (
+                        <SelectGroup>
+                          <SelectLabel>Custom roles</SelectLabel>
+                          {customRoles.map((customRole) => (
+                            <SelectItem
+                              key={customRole._id}
+                              value={`custom:${customRole._id}`}
+                            >
+                              {customRole.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      )}
                     </SelectContent>
                   </Select>
                 )}

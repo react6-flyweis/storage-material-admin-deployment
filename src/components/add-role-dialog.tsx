@@ -18,10 +18,28 @@ import {
   FieldContent,
   FieldTitle,
 } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { PlusIcon, Loader2 } from "lucide-react";
 import { useCreateRoleMutation } from "@/modules/roles/roles.hooks";
-import type { ApiRolePermissions, ApiPermissionAction } from "@/modules/roles/roles.types";
+import type {
+  ApiRolePermissions,
+  ApiPermissionAction,
+  BasePanelRole,
+} from "@/modules/roles/roles.types";
+
+const BASE_PANEL_ROLES: { value: BasePanelRole; label: string }[] = [
+  { value: "sales", label: "Sales" },
+  { value: "construction", label: "Construction" },
+  { value: "plant", label: "Plant" },
+  { value: "account", label: "Account" },
+];
 
 // Zod schema for form validation
 const roleFormSchema = z.object({
@@ -33,6 +51,9 @@ const roleFormSchema = z.object({
     .string()
     .min(1, "Description is required")
     .min(10, "Description must be at least 10 characters"),
+  baseRole: z.enum(["sales", "construction", "plant", "account"], {
+    message: "Please select which panel this role logs into",
+  }),
   color: z.string(),
   permissions: z.record(z.string(), z.array(z.string())),
 });
@@ -136,6 +157,7 @@ export function AddRoleDialog() {
     defaultValues: {
       roleName: "",
       description: "",
+      baseRole: "sales",
       color: "blue",
       permissions: MODULE_KEYS.reduce(
         (acc, moduleKey) => {
@@ -199,6 +221,7 @@ export function AddRoleDialog() {
         name: data.roleName,
         description: data.description,
         color: data.color,
+        baseRole: data.baseRole,
         permissions: formattedPermissions,
       });
 
@@ -292,6 +315,42 @@ export function AddRoleDialog() {
                     errors={
                       errors.description
                         ? [{ message: errors.description.message }]
+                        : []
+                    }
+                  />
+                </Field>
+              )}
+            />
+          </FieldGroup>
+
+          {/* Logs into panel (baseRole) Field */}
+          <FieldGroup>
+            <Controller
+              name="baseRole"
+              control={control}
+              render={({ field }) => (
+                <Field>
+                  <FieldTitle>
+                    Logs into panel <span className="text-red-500">*</span>
+                  </FieldTitle>
+                  <FieldContent>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select panel" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BASE_PANEL_ROLES.map((panel) => (
+                          <SelectItem key={panel.value} value={panel.value}>
+                            {panel.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FieldContent>
+                  <FieldError
+                    errors={
+                      errors.baseRole
+                        ? [{ message: errors.baseRole.message }]
                         : []
                     }
                   />

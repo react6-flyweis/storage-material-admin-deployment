@@ -66,6 +66,7 @@ export function useCreateAdminEmployeeMutation() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["employees", "admin", "list"] });
       void queryClient.invalidateQueries({ queryKey: ["employees", "admin", "stats"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "roles"] });
     },
   });
 }
@@ -79,6 +80,7 @@ export function useUpdateAdminEmployeeMutation() {
       void queryClient.invalidateQueries({ queryKey: ["employees", "admin", "list"] });
       void queryClient.invalidateQueries({ queryKey: ["employees", "admin", "detail", variables.employeeId] });
       void queryClient.invalidateQueries({ queryKey: ["employees", "admin", "stats"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "roles"] });
     },
   });
 }
@@ -91,6 +93,7 @@ export function useDeleteAdminEmployeeMutation() {
       void queryClient.invalidateQueries({ queryKey: ["employees", "admin", "list"] });
       void queryClient.invalidateQueries({ queryKey: ["employees", "admin", "detail", employeeId] });
       void queryClient.invalidateQueries({ queryKey: ["employees", "admin", "stats"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "roles"] });
     },
   });
 }
