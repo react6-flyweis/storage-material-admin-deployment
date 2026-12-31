@@ -139,6 +139,8 @@ export default function QuotationDetailsDialog({
                   workflowStatus={quotation.workflowStatus}
                   approvalStatus={quotation.approvalStatus}
                   status={quotation.status}
+                  sendMethod={quotation.sendMethod}
+                  showSendMethod
                 />
                 <div
                   className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5"
@@ -172,10 +174,6 @@ export default function QuotationDetailsDialog({
                     );
                   })}
                 </div>
-              </div>
-                  sendMethod={quotation.sendMethod}
-                  showSendMethod
-                />
               </div>
               <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-2">
                 <span>Created {dayjs(quotation.createdAt).format("MMM DD, YYYY")}</span>
