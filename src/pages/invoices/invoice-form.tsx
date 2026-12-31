@@ -1036,22 +1036,17 @@ export default function InvoiceForm({
             <div className="flex flex-col lg:flex-row justify-between gap-10 mb-12">
               {/* Left: Seller Address */}
               <div className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center shrink-0">
-                    {companyBrand === "SM" ? (
-                      <div className="flex flex-col">
-                        <span className="text-lg font-black tracking-tight text-[#04296B] uppercase leading-none">
-                          Storage Materials
-                        </span>
-                        <span className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mt-0.5">
-                          Steel Investments LLC
-                        </span>
-                      </div>
-                    ) : (
-                      <img src={steelLogo} alt="Steel Building Depot" className="h-10" />
-                    )}
+                {billingDefaultsQuery.data?.company?.logoUrl && (
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center shrink-0">
+                      <img
+                        src={billingDefaultsQuery.data.company.logoUrl}
+                        alt={billingAddress.companyName || "Company Logo"}
+                        className="h-10 max-w-56 object-contain object-left"
+                      />
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="text-base font-bold text-gray-900 tracking-tight">
                   {billingAddress.companyName || "STEEL BUILDING DEPOT"}

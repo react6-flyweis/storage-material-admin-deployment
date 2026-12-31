@@ -334,22 +334,17 @@ export default function VendorInvoicePreview() {
           {/* Header Section */}
           <div className="flex flex-col md:flex-row justify-between gap-12 mb-16">
             <div className="space-y-6">
-              <div className="flex items-center gap-2">
-                <div className="flex items-center shrink-0">
-                  {invoice?.companyBrand === "SM" ? (
-                    <div className="flex flex-col">
-                      <span className="text-lg font-black tracking-tight text-[#04296B] uppercase leading-none">
-                        Storage Materials
-                      </span>
-                      <span className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mt-0.5">
-                        Steel Investments LLC
-                      </span>
-                    </div>
-                  ) : (
-                    <img src={logo} alt="Steel Building Depot Logo" className="h-12 object-contain" />
-                  )}
+              {invoice?.company?.logoUrl && (
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center shrink-0">
+                    <img
+                      src={invoice.company.logoUrl}
+                      alt={invoice.company.name || "Company Logo"}
+                      className="h-12 object-contain"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div>
                 <h2 className="text-xs font-bold text-gray-800 uppercase tracking-wide mb-1">
