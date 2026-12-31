@@ -10,6 +10,7 @@ import type {
 } from "./customer-documents.types";
 import type {
   GetAdminCustomersResponse,
+  GetAdminCustomerLookupResponse,
   GetAdminCustomerDetailResponse,
   GetCustomerProjectsResponse,
   CustomerStatsResponse,
@@ -65,6 +66,23 @@ export async function getAdminCustomersProvider(
   const response = await apiClient.get<GetAdminCustomersResponse>(
     "/api/admin/customers",
     { params }
+  );
+
+  return response.data;
+}
+
+export async function getAdminCustomerLookupProvider(
+  search?: string,
+  limit = 20,
+) {
+  const params: Record<string, string | number> = { limit };
+  if (search && search.trim()) {
+    params.search = search.trim();
+  }
+
+  const response = await apiClient.get<GetAdminCustomerLookupResponse>(
+    "/api/admin/customers/lookup",
+    { params },
   );
 
   return response.data;

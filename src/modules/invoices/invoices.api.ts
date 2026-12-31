@@ -37,7 +37,21 @@ export interface InvoiceBankDetails {
   paymentInstructions?: string;
 }
 
+export type InvoiceCompanyBrand = "SBD" | "SM";
+
+export interface InvoiceCompanyInfo {
+  key: InvoiceCompanyBrand;
+  name: string;
+  addressLines?: string[];
+  email?: string;
+  website?: string;
+  logoUrl?: string;
+}
+
 export interface InvoiceBillingDefaults {
+  companyBrand?: InvoiceCompanyBrand;
+  company?: InvoiceCompanyInfo;
+  companies?: InvoiceCompanyInfo[];
   billingAddress?: InvoiceAddress;
   recipientAddress?: InvoiceAddress;
   bankDetails?: InvoiceBankDetails;
@@ -70,6 +84,7 @@ export type CreateInvoiceDraftPayload = {
   billingAddress?: InvoiceAddress;
   recipientAddress?: InvoiceAddress;
   bankDetails?: InvoiceBankDetails;
+  companyBrand?: InvoiceCompanyBrand;
 };
 
 export type CreateInvoicePayload = {
@@ -87,6 +102,7 @@ export type CreateInvoicePayload = {
   billingAddress?: InvoiceAddress;
   recipientAddress?: InvoiceAddress;
   bankDetails?: InvoiceBankDetails;
+  companyBrand?: InvoiceCompanyBrand;
 };
 
 export type CreateInvoiceResponse = {
@@ -105,7 +121,9 @@ export async function createInvoiceProvider(payload: CreateInvoicePayload) {
   return response.data;
 }
 
-export type UpdateInvoicePayload = CreateInvoicePayload & { invoiceId: string };
+export type UpdateInvoicePayload = Partial<CreateInvoicePayload> & {
+  invoiceId: string;
+};
 
 export async function updateInvoiceProvider(payload: UpdateInvoicePayload) {
   const { invoiceId, leadId: _, ...bodyPayload } = payload;
@@ -125,12 +143,16 @@ interface AxiosErrorStatus {
 
 export async function getInvoiceBillingDefaultsProvider(
   leadId?: string,
+  companyBrand?: InvoiceCompanyBrand,
 ): Promise<InvoiceBillingDefaults> {
-  const params = leadId ? { leadId } : undefined;
+  const params: Record<string, string> = {};
+  if (leadId) params.leadId = leadId;
+  if (companyBrand) params.companyBrand = companyBrand;
+  const queryParams = Object.keys(params).length > 0 ? params : undefined;
   try {
     const res = await apiClient.get<InvoiceBillingDefaultsResponse>(
       "/api/common/invoices/billing-defaults",
-      { params },
+      { params: queryParams },
     );
     return res.data?.data ?? (res.data as unknown as InvoiceBillingDefaults);
   } catch (error: unknown) {
@@ -138,7 +160,7 @@ export async function getInvoiceBillingDefaultsProvider(
     if (err?.response?.status === 404 || err?.status === 404) {
       const res = await apiClient.get<InvoiceBillingDefaultsResponse>(
         "/api/invoices/billing-defaults",
-        { params },
+        { params: queryParams },
       );
       return res.data?.data ?? (res.data as unknown as InvoiceBillingDefaults);
     }
@@ -627,6 +649,8 @@ export type AdminInvoiceDetailData = {
   status: string;
   payableStatus?: PayableWorkflowStatus;
   paymentLabel?: string;
+  companyBrand?: InvoiceCompanyBrand | null;
+  company?: InvoiceCompanyInfo | null;
   billingAddress?: InvoiceAddress | null;
   recipientAddress?: InvoiceAddress | null;
   bankDetails?: InvoiceBankDetails | null;

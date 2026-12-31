@@ -219,11 +219,30 @@ export default function InvoiceForm({
   const leadIdParam = searchParams.get("leadId");
   const isFromQuotation = typeParam === "quotation";
 
+  const [selectedBrand, setSelectedBrand] = useState<"SBD" | "SM" | undefined>(
+    undefined,
+  );
+  const [hasManualBrandSelection, setHasManualBrandSelection] = useState(false);
+
   const selectedLeadId =
     watchedValues?.leadId || watchedValues?.projectId || leadIdParam;
   const billingDefaultsQuery = useInvoiceBillingDefaultsQuery(
     selectedLeadId || undefined,
+    selectedBrand,
   );
+
+  const companyBrand: "SBD" | "SM" =
+    selectedBrand ??
+    (billingDefaultsQuery.data?.companyBrand === "SM" ? "SM" : "SBD");
+
+  useEffect(() => {
+    if (
+      !hasManualBrandSelection &&
+      billingDefaultsQuery.data?.companyBrand
+    ) {
+      setSelectedBrand(billingDefaultsQuery.data.companyBrand);
+    }
+  }, [billingDefaultsQuery.data?.companyBrand, hasManualBrandSelection]);
 
   useEffect(() => {
     if (billingDefaultsQuery.data) {
@@ -784,6 +803,7 @@ export default function InvoiceForm({
       billingAddress: billingAddressPayload,
       recipientAddress: recipientAddressPayload,
       bankDetails: bankDetailsPayload,
+      companyBrand,
     };
   };
 
@@ -953,7 +973,37 @@ export default function InvoiceForm({
         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
           New Invoice
         </h1>
-        <div className="flex items-center gap-3 ml-auto">
+        <div className="flex flex-wrap items-center gap-3 ml-auto">
+          <div
+            className="inline-flex items-center rounded-md border border-gray-200 bg-gray-100 p-0.5"
+            title="Switch invoice company brand"
+          >
+            {(
+              [
+                { value: "SBD", label: "Steel Building Depot" },
+                { value: "SM", label: "Storage Materials" },
+              ] as const
+            ).map((option) => {
+              const isActive = companyBrand === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => {
+                    setHasManualBrandSelection(true);
+                    setSelectedBrand(option.value);
+                  }}
+                  className={`px-3 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${
+                    isActive
+                      ? "bg-white text-gray-900 shadow-xs"
+                      : "text-gray-600 hover:text-gray-900"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
           <Button
             variant="outline"
             onClick={() => goBack()}
@@ -986,11 +1036,17 @@ export default function InvoiceForm({
             <div className="flex flex-col lg:flex-row justify-between gap-10 mb-12">
               {/* Left: Seller Address */}
               <div className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center shrink-0">
-                    <img src={steelLogo} alt="The Steel" className="h-10" />
+                {billingDefaultsQuery.data?.company?.logoUrl && (
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center shrink-0">
+                      <img
+                        src={billingDefaultsQuery.data.company.logoUrl}
+                        alt={billingAddress.companyName || "Company Logo"}
+                        className="h-10 max-w-56 object-contain object-left"
+                      />
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="text-base font-bold text-gray-900 tracking-tight">
                   {billingAddress.companyName || "STEEL BUILDING DEPOT"}

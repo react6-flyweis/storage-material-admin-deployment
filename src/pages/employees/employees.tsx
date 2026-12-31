@@ -25,7 +25,10 @@ const formatJoinedDate = (date?: string) => {
 export default function EmployeesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawRoleParam = searchParams.get("role") || searchParams.get("team");
-  const roleFilter = rawRoleParam ? rawRoleParam.trim().toLowerCase() : "all";
+  const trimmedRoleParam = rawRoleParam ? rawRoleParam.trim() : "all";
+  const roleFilter = trimmedRoleParam.startsWith("custom:")
+    ? trimmedRoleParam
+    : trimmedRoleParam.toLowerCase();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -114,7 +117,8 @@ export default function EmployeesPage() {
       email: employee.email,
       phone: employee.phone ?? "N/A",
       joinedDate: formatJoinedDate(employee.createdAt),
-      role: employee.role?.toLowerCase() || "sales",
+      role: employee.roleValue || employee.role?.toLowerCase() || "sales",
+      roleName: employee.roleName || employee.role || "N/A",
       team: employee.role || "N/A",
       status: employee.isActive ? "active" : "inactive",
       leads: employee.assignedLeadCount ?? 0,

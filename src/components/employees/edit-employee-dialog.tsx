@@ -16,10 +16,13 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Eye, EyeOff } from "lucide-react";
 import { useResetEmployeePasswordMutation } from "@/modules/employees/employees.hooks";
+import { useRolesQuery } from "@/modules/roles/roles.hooks";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -72,6 +75,10 @@ export function EditEmployeeDialog({
   const [passError, setPassError] = useState("");
 
   const resetPasswordMutation = useResetEmployeePasswordMutation();
+  const { data: rolesResponse } = useRolesQuery();
+  const customRoles = (rolesResponse?.data?.roles ?? []).filter(
+    (role) => !role.isSystem,
+  );
 
   const {
     register,
@@ -113,7 +120,9 @@ export function EditEmployeeDialog({
       name: data.name.trim(),
       email: data.email.trim(),
       phone: data.phone?.trim() ?? "",
-      role: data.role,
+      role: data.role.startsWith("custom:")
+        ? data.role
+        : data.role.toLowerCase(),
       status: data.status,
     });
 
@@ -228,17 +237,34 @@ export function EditEmployeeDialog({
                   <Select
                     onValueChange={field.onChange}
                     value={field.value}
-                    disabled
                   >
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="Select role" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="admin">Admin</SelectItem>
-                      <SelectItem value="sales">Sales</SelectItem>
-                      <SelectItem value="construction">Construction</SelectItem>
-                      <SelectItem value="plant">Plant</SelectItem>
-                      <SelectItem value="account">Account</SelectItem>
+                      <SelectGroup>
+                        <SelectLabel>Panel roles</SelectLabel>
+                        {employee?.role === "admin" && (
+                          <SelectItem value="admin">Admin</SelectItem>
+                        )}
+                        <SelectItem value="sales">Sales</SelectItem>
+                        <SelectItem value="construction">Construction</SelectItem>
+                        <SelectItem value="plant">Plant</SelectItem>
+                        <SelectItem value="account">Account</SelectItem>
+                      </SelectGroup>
+                      {customRoles.length > 0 && (
+                        <SelectGroup>
+                          <SelectLabel>Custom roles</SelectLabel>
+                          {customRoles.map((customRole) => (
+                            <SelectItem
+                              key={customRole._id}
+                              value={`custom:${customRole._id}`}
+                            >
+                              {customRole.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      )}
                     </SelectContent>
                   </Select>
                 )}

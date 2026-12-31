@@ -26,6 +26,7 @@ import { EditEmployeeDialog } from "@/components/employees/edit-employee-dialog"
 import { DeleteEmployeeDialog } from "@/components/employees/delete-employee-dialog";
 import SuccessDialog from "@/components/success-dialog";
 import { useUpdateAdminEmployeeMutation } from "@/modules/employees/employees.hooks";
+import { useRolesQuery } from "@/modules/roles/roles.hooks";
 import { toast } from "sonner";
 
 export interface Employee {
@@ -35,6 +36,7 @@ export interface Employee {
   phone: string;
   joinedDate: string;
   role: string;
+  roleName?: string;
   team: string;
   status: "active" | "inactive";
   leads: number;
@@ -83,6 +85,10 @@ export function EmployeeTable({
   };
 
   const updateEmployeeMutation = useUpdateAdminEmployeeMutation();
+  const { data: rolesResponse } = useRolesQuery();
+  const customRoles = (rolesResponse?.data?.roles ?? []).filter(
+    (role) => !role.isSystem,
+  );
 
   const handleSaveEmployee = (
     updatedEmployee: Omit<Employee, "joinedDate" | "leads" | "avatar">,
@@ -176,6 +182,19 @@ export function EmployeeTable({
                 <SelectItem value="account">Account</SelectItem>
                 <SelectItem value="support">Support</SelectItem>
               </SelectGroup>
+              {customRoles.length > 0 && (
+                <SelectGroup>
+                  <SelectLabel>Custom roles</SelectLabel>
+                  {customRoles.map((customRole) => (
+                    <SelectItem
+                      key={customRole._id}
+                      value={`custom:${customRole._id}`}
+                    >
+                      {customRole.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              )}
             </SelectContent>
           </Select>
 
@@ -315,10 +334,10 @@ export function EmployeeTable({
                       <TableCell>
                         <Badge
                           className={`${getRoleBadgeColor(
-                            employee.role,
+                            employee.roleName || employee.role,
                           )} rounded-full px-3 py-1 text-sm font-medium`}
                         >
-                          {employee.role}
+                          {employee.roleName || employee.role}
                         </Badge>
                       </TableCell>
                       <TableCell>

@@ -7,12 +7,15 @@ export interface ApiPermissionAction {
 
 export type ApiRolePermissions = Record<string, ApiPermissionAction>;
 
+export type BasePanelRole = "sales" | "construction" | "plant" | "account";
+
 export interface ApiRole {
   _id: string;
   name: string;
   description: string;
   color?: string;
   isSystem?: boolean;
+  baseRole?: BasePanelRole;
   permissions: ApiRolePermissions;
   createdBy?: string;
   createdAt?: string;
@@ -35,6 +38,7 @@ export interface CreateRolePayload {
   name: string;
   description: string;
   color?: string;
+  baseRole: BasePanelRole;
   permissions: ApiRolePermissions;
 }
 

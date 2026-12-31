@@ -3,6 +3,7 @@ import {
   createQuotationProvider,
   getQuotationProvider,
   updateQuotationProvider,
+  updateQuotationBrandProvider,
   submitQuotationApprovalProvider,
   approveQuotationProvider,
   rejectQuotationProvider,
@@ -62,6 +63,26 @@ export function useUpdateQuotationMutation() {
       queryClient.invalidateQueries({ queryKey: ["quotation", variables.quotationId] });
       queryClient.invalidateQueries({ queryKey: ["quotations", "lead", data.data.quotation.leadId] });
       queryClient.invalidateQueries({ queryKey: ["quotations", "pending"] });
+    },
+  });
+}
+
+export function useUpdateQuotationBrandMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      quotationId,
+      companyBrand,
+    }: {
+      quotationId: string;
+      companyBrand: "SM" | "SBD";
+    }) => updateQuotationBrandProvider(quotationId, companyBrand),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["quotation", variables.quotationId] });
+      queryClient.invalidateQueries({
+        queryKey: ["quotation-html-preview", variables.quotationId],
+      });
+      queryClient.invalidateQueries({ queryKey: ["quotations"] });
     },
   });
 }

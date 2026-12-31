@@ -1,9 +1,13 @@
 import { CheckCircle, Check } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import {
+  LEAD_LIFECYCLE_STEPS,
+  getLeadLifecycleStepId,
+} from "@/modules/leads/lead-lifecycle";
 
 type LeadPreview = {
   id?: string;
   name?: string;
+  lifecycleStatus?: string | null;
   progress?: number;
 };
 
@@ -12,21 +16,11 @@ type Props = {
 };
 
 export default function LeadLifecycleTab({ lead }: Props) {
-  const steps = [
-    "Initial Contact",
-    "Requirements Gathered",
-    "Proposal Sent",
-    "Negotiation",
-    "Deal Closed",
-    "Payment Done",
-    "Converted to PO",
-    "Sent to Admin",
-    "Released to Plant",
-  ];
-
-  // `progress` represents the current step index (1-based).
-  // Completed steps are those with `idx < progress`.
-  const progress = lead?.progress ?? 1;
+  const totalSteps = LEAD_LIFECYCLE_STEPS.length;
+  // Derive the 1-based step from lifecycleStatus so timeline and counter always match.
+  const currentStep = lead?.lifecycleStatus
+    ? getLeadLifecycleStepId(lead.lifecycleStatus)
+    : Math.max(1, Math.min(totalSteps, lead?.progress ?? 1));
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
@@ -38,13 +32,13 @@ export default function LeadLifecycleTab({ lead }: Props) {
 
       <div className="p-6">
         <div className="space-y-0">
-          {steps.map((s, i) => {
-            const idx = i + 1;
-            const completed = idx < progress;
-            const isCurrent = idx === progress;
+          {LEAD_LIFECYCLE_STEPS.map((step) => {
+            const idx = step.id;
+            const completed = idx < currentStep;
+            const isCurrent = idx === currentStep;
             return (
               <div
-                key={s}
+                key={step.value}
                 className="flex items-center justify-between py-3 px-0"
               >
                 <div className="flex items-center gap-4">
@@ -74,7 +68,7 @@ export default function LeadLifecycleTab({ lead }: Props) {
                             : "text-gray-700"
                       }`}
                     >
-                      {s}
+                      {step.fullLabel}
                     </div>
                     {isCurrent && (
                       <div className="text-xs text-blue-600">
@@ -98,12 +92,8 @@ export default function LeadLifecycleTab({ lead }: Props) {
         <hr className="my-6 border-t border-gray-200" />
 
         <div className="text-sm text-gray-600 mb-6">
-          Progress: Step {progress} of {steps.length}
+          Progress: Step {currentStep} of {totalSteps}
         </div>
-
-        {/* <Button className="bg-blue-600 text-white hover:bg-blue-700 px-4 py-2 rounded-md">
-          Track Project
-        </Button> */}
       </div>
     </div>
   );

@@ -1,39 +1,14 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  LEAD_LIFECYCLE_STEPS,
+  getLeadLifecycleStepId,
+} from "@/modules/leads/lead-lifecycle";
 import { FileSpreadsheet, FileText, Printer, X } from "lucide-react";
 
 export default function CustomerOrderPage() {
-  const progressSteps = [
-    {
-      label: "Initial Contact",
-      status: "completed",
-    },
-    {
-      label: "Requirements Gathered",
-      status: "completed",
-    },
-    {
-      label: "Proposal Sent",
-      status: "completed",
-    },
-    {
-      label: "Negotiation",
-      status: "current",
-    },
-    {
-      label: "Deal Closed",
-      status: "upcoming",
-    },
-    {
-      label: "Payment Done",
-      status: "upcoming",
-    },
-    {
-      label: "Delivered",
-      status: "upcoming",
-    },
-  ] as const;
+  const currentStep = getLeadLifecycleStepId("negotiation");
 
   const invoiceRows = [
     {
@@ -182,13 +157,13 @@ export default function CustomerOrderPage() {
             </p>
             <div className="rounded-lg border bg-gray-50 px-4 py-3">
               <div className="space-y-3">
-                {progressSteps.map((step, index) => {
-                  const isCompleted = step.status === "completed";
-                  const isCurrent = step.status === "current";
+                {LEAD_LIFECYCLE_STEPS.map((step) => {
+                  const isCompleted = step.id < currentStep;
+                  const isCurrent = step.id === currentStep;
 
                   return (
                     <div
-                      key={step.label}
+                      key={step.value}
                       className="flex items-center justify-between"
                     >
                       <div className="flex items-center gap-3">
@@ -201,7 +176,7 @@ export default function CustomerOrderPage() {
                                 : "bg-gray-200 text-gray-500"
                           }`}
                         >
-                          {isCompleted ? "✓" : index + 1}
+                          {isCompleted ? "✓" : step.id}
                         </span>
                         <div>
                           <p
@@ -211,7 +186,7 @@ export default function CustomerOrderPage() {
                                 : "text-gray-500"
                             }`}
                           >
-                            {step.label}
+                            {step.fullLabel}
                           </p>
                           {isCurrent ? (
                             <p className="text-xs text-blue-600">
@@ -231,7 +206,7 @@ export default function CustomerOrderPage() {
               </div>
 
               <div className="mt-4 border-t pt-3 text-xs text-gray-500">
-                Progress: Step 4 of 7
+                Progress: Step {currentStep} of {LEAD_LIFECYCLE_STEPS.length}
               </div>
             </div>
           </div>

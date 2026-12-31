@@ -62,6 +62,11 @@ import {
   addLeadNoteProvider,
 } from "@/modules/leads/leads.api";
 import { formatBusinessUnit } from "@/modules/leads/business-unit";
+import {
+  LEAD_LIFECYCLE_STEPS,
+  getLeadLifecycleStepId,
+  getLeadLifecycleStatusLabel,
+} from "@/modules/leads/lead-lifecycle";
 import { formatPhone } from "@/lib/utils";
 import {
   getCleanEmail,
@@ -195,30 +200,18 @@ export default function LeadDetails() {
 
   const scoreBreakdown = lead?.leadScoring?.scoreBreakdown || {};
 
-  const SALES_LIFECYCLE_STAGES = [
-    { id: "initial_contact", label: "Initial\nContact" },
-    { id: "requirements_gathered", label: "Requirements\nGathered" },
-    { id: "proposal_sent", label: "Proposal\nSent" },
-    { id: "negotiation", label: "Negotiation" },
-    { id: "deal_closed", label: "Deal\nClosed" },
-    { id: "payment_done", label: "Payment\nDone" },
-    { id: "converted_to_po", label: "Converted\nto PO" },
-    { id: "sent_to_admin", label: "Sent to\nAdmin" },
-    { id: "released_to_plant", label: "Released\nto Plant" },
-  ];
-
   const currentStepId =
     leadData?.lifecycle?.status || lead?.lifecycleStatus || "initial_contact";
-  let currentStepIndex = SALES_LIFECYCLE_STAGES.findIndex(
-    (s) => s.id === currentStepId,
-  );
-  if (currentStepIndex === -1) currentStepIndex = 0;
+  const currentStepNumber = getLeadLifecycleStepId(currentStepId);
+  const currentStepIndex = currentStepNumber - 1;
+  const totalLifecycleSteps = LEAD_LIFECYCLE_STEPS.length;
+  const currentStepLabel = getLeadLifecycleStatusLabel(currentStepId);
 
   const progressPercentage = Math.max(
     0,
     Math.min(
       100,
-      (currentStepIndex / Math.max(1, SALES_LIFECYCLE_STAGES.length - 1)) * 100,
+      (currentStepIndex / Math.max(1, totalLifecycleSteps - 1)) * 100,
     ),
   );
 
@@ -709,7 +702,7 @@ export default function LeadDetails() {
                     ></div>
                   </div>
                   <div className="relative flex justify-between">
-                    {SALES_LIFECYCLE_STAGES.map((step, index) => {
+                    {LEAD_LIFECYCLE_STEPS.map((step, index) => {
                       const isCompleted = index < currentStepIndex;
                       const isCurrent = index === currentStepIndex;
                       const isPending = index > currentStepIndex;
@@ -731,13 +724,13 @@ export default function LeadDetails() {
 
                       return (
                         <div
-                          key={step.id}
+                          key={step.value}
                           className="flex flex-col items-center"
                         >
                           <div
                             className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold text-sm relative z-10 ${circleClass}`}
                           >
-                            {index + 1}
+                            {step.id}
                           </div>
                           <div className="mt-3 text-center">
                             <p
@@ -761,11 +754,10 @@ export default function LeadDetails() {
                 <div className="bg-gray-50/50 border rounded-xl p-5 mb-6 grid grid-cols-1 md:grid-cols-4 gap-6">
                   <div className="pr-6 border-r border-gray-200 border-dashed">
                     <h4 className="text-sm font-semibold text-gray-900">
-                      Progress ({currentStepIndex + 1} of{" "}
-                      {SALES_LIFECYCLE_STAGES.length})
+                      Progress ({currentStepNumber} of {totalLifecycleSteps})
                     </h4>
-                    <p className="text-sm text-gray-500 mt-2 capitalize">
-                      Current step: {currentStepId.replace(/_/g, " ")}
+                    <p className="text-sm text-gray-500 mt-2">
+                      Current step: {currentStepLabel}
                     </p>
                   </div>
 
@@ -858,9 +850,9 @@ export default function LeadDetails() {
                               <SelectValue placeholder="Select Status" />
                             </SelectTrigger>
                             <SelectContent>
-                              {SALES_LIFECYCLE_STAGES.map((stage) => (
-                                <SelectItem key={stage.id} value={stage.id}>
-                                  {stage.label.replace("\n", " ")}
+                              {LEAD_LIFECYCLE_STEPS.map((stage) => (
+                                <SelectItem key={stage.value} value={stage.value}>
+                                  {stage.fullLabel}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -943,7 +935,7 @@ export default function LeadDetails() {
                       />
                       <path
                         className="text-blue-600"
-                        strokeDasharray={`${((currentStepIndex + 1) / SALES_LIFECYCLE_STAGES.length) * 100}, 100`}
+                        strokeDasharray={`${(currentStepNumber / totalLifecycleSteps) * 100}, 100`}
                         d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                         fill="none"
                         stroke="currentColor"
@@ -956,10 +948,10 @@ export default function LeadDetails() {
                         Step
                       </span>
                       <span className="text-3xl font-bold text-gray-900 mt-1">
-                        {currentStepIndex + 1}
+                        {currentStepNumber}
                       </span>
                       <span className="text-xs text-gray-500 mt-1">
-                        of {SALES_LIFECYCLE_STAGES.length}
+                        of {totalLifecycleSteps}
                       </span>
                     </div>
                   </div>
@@ -1181,7 +1173,8 @@ export default function LeadDetails() {
                 lead={{
                   id: lead?.jobId || leadId || "",
                   name: customer?.firstName || lead?.name || "Unknown",
-                  progress: currentStepIndex + 1,
+                  lifecycleStatus: currentStepId,
+                  progress: currentStepNumber,
                 }}
               />
             </TabsContent>

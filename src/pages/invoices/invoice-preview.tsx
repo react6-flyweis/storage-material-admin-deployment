@@ -122,14 +122,38 @@ export default function InvoicePreview() {
   const deposit = invoiceData?.depositAmount ?? 0;
   const discount = invoiceData?.discount ?? 0;
 
+  const brand =
+    invoiceData?.companyBrand === "SM" || invoiceData?.company?.key === "SM"
+      ? "SM"
+      : "SBD";
   const sellerAddress =
     invoiceData?.billingAddress || fallbackState?.billingAddress;
   const sellerCompanyName =
-    sellerAddress?.companyName || "STEEL BUILDING DEPOT";
-  const sellerLines = getAddressLines(
-    sellerAddress,
-    DEFAULT_COMPANY_ADDRESS_LINES,
-  );
+    invoiceData?.company?.name ||
+    sellerAddress?.companyName ||
+    (brand === "SM" ? "STORAGE MATERIALS" : "STEEL BUILDING DEPOT");
+  const brandEmail =
+    invoiceData?.company?.email ||
+    (brand === "SM"
+      ? "travis@storagematerials.com"
+      : "info@steelbuildingdepot.com");
+  const brandWebsite =
+    invoiceData?.company?.website ||
+    (brand === "SM"
+      ? "www.storagematerials.com"
+      : "www.steelbuildingdepot.com");
+  const baseAddressLines =
+    invoiceData?.company?.addressLines &&
+    invoiceData.company.addressLines.length > 0
+      ? invoiceData.company.addressLines
+      : getAddressLines(sellerAddress, DEFAULT_COMPANY_ADDRESS_LINES.slice(0, 3));
+  const sellerLines = [
+    ...baseAddressLines.filter(
+      (l) => l !== brandEmail && l !== brandWebsite,
+    ),
+    brandEmail,
+    brandWebsite,
+  ];
 
   const recipientAddress =
     invoiceData?.recipientAddress || fallbackState?.recipientAddress;
@@ -400,15 +424,17 @@ export default function InvoicePreview() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-12 lg:gap-16 mb-16 items-start">
             {/* Seller / Billing Address */}
             <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                <div className="flex items-center shrink-0">
-                  <img
-                    src={logo}
-                    alt="Logo"
-                    className="h-10 max-w-56 object-contain object-left"
-                  />
+              {invoiceData?.company?.logoUrl && (
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center shrink-0">
+                    <img
+                      src={invoiceData.company.logoUrl}
+                      alt={sellerCompanyName}
+                      className="h-10 max-w-56 object-contain object-left"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div>
                 <h2 className="text-xs font-bold text-gray-800 uppercase tracking-wide">

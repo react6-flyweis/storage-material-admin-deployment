@@ -21,7 +21,9 @@ import {
   useQuotationQuery,
   useDownloadQuotationPdfMutation,
   useQuotationHtmlPreviewQuery,
+  useUpdateQuotationBrandMutation,
 } from "@/modules/quotations/quotations.hooks";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { toast } from "sonner";
 import ApproveQuotationDialog from "@/components/leads/approve-quotation-dialog";
 import RejectQuotationDialog from "@/components/leads/reject-quotation-dialog";
@@ -42,7 +44,7 @@ export default function QuotationDetailsPage() {
   const { goBack } = useAppBack("/leads");
   const { id } = useParams<{ id: string }>();
 
-  const { data, isLoading, isError } = useQuotationQuery(id);
+  const { data, isLoading, isError, refetch } = useQuotationQuery(id);
   const {
     data: htmlPreviewData,
     isLoading: isHtmlLoading,
@@ -51,6 +53,7 @@ export default function QuotationDetailsPage() {
   } = useQuotationHtmlPreviewQuery(id);
 
   const downloadPdfMutation = useDownloadQuotationPdfMutation();
+  const updateBrandMutation = useUpdateQuotationBrandMutation();
 
   const [isApproveOpen, setIsApproveOpen] = useState(false);
   const [isRejectOpen, setIsRejectOpen] = useState(false);
@@ -123,6 +126,38 @@ export default function QuotationDetailsPage() {
       toast.success("PDF downloaded successfully!");
     } catch {
       toast.error("Failed to download PDF document.");
+    }
+  };
+
+  const currentBrand: "SBD" | "SM" = q?.companyBrand === "SM" ? "SM" : "SBD";
+  const isAcceptedQuotation =
+    q?.workflowStatus === "accepted" || lifecycle.isAccepted;
+
+  const handleBrandChange = async (nextBrand: "SBD" | "SM") => {
+    if (
+      !q?._id ||
+      currentBrand === nextBrand ||
+      isAcceptedQuotation ||
+      updateBrandMutation.isPending
+    ) {
+      return;
+    }
+
+    try {
+      const res = await updateBrandMutation.mutateAsync({
+        quotationId: q._id,
+        companyBrand: nextBrand,
+      });
+      toast.success(
+        res?.message ||
+          `Switched quotation to ${
+            nextBrand === "SM" ? "Storage Materials" : "Steel Building Depot"
+          }`,
+      );
+      await refetch();
+      await refetchHtmlPreview();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Failed to update company brand"));
     }
   };
 
@@ -237,6 +272,40 @@ export default function QuotationDetailsPage() {
             <Receipt className="h-4 w-4" />
             {lifecycle.isAccepted ? "Next steps: Create Invoice" : "Create Invoice"}
           </Button>
+
+          {/* Brand Toggle: Steel Building Depot | Storage Materials */}
+          <div
+            className="inline-flex items-center rounded-md border border-gray-200 bg-gray-100 p-0.5"
+            title={
+              isAcceptedQuotation
+                ? "This quotation was accepted by the customer; its company can no longer be changed"
+                : "Switch quotation company brand"
+            }
+          >
+            {(
+              [
+                { value: "SBD", label: "Steel Building Depot" },
+                { value: "SM", label: "Storage Materials" },
+              ] as const
+            ).map((option) => {
+              const isActive = currentBrand === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  disabled={isAcceptedQuotation || updateBrandMutation.isPending}
+                  onClick={() => handleBrandChange(option.value)}
+                  className={`px-3 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    isActive
+                      ? "bg-white text-gray-900 shadow-xs"
+                      : "text-gray-600 hover:text-gray-900"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
 
           {/* Download PDF button */}
           <Button

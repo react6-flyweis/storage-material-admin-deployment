@@ -29,6 +29,7 @@ type Customer = CustomerListItem & {
 type StatCard = {
   title: string;
   value: string | number;
+  hint?: string;
   icon: string;
   iconBgClassName: string;
   onClick?: () => void;
@@ -151,6 +152,7 @@ export default function CustomersPage() {
     {
       title: "Total Customers",
       value: isStatsLoading ? "..." : (customerStats?.totalCustomers ?? 0),
+      hint: `With a raised PO · ${(customerStats?.allCustomers ?? 0).toLocaleString()} customer records in total`,
       icon: totalCustomersIcon,
       iconBgClassName: "bg-blue-500",
       onClick: () => console.log("Total Customers clicked"),
@@ -235,7 +237,7 @@ export default function CustomersPage() {
                 <CustomerStatCardSkeleton key={index} />
               ))
             : statCards.map(
-                ({ title, value, icon: Icon, iconBgClassName, onClick }) => {
+                ({ title, value, hint, icon: Icon, iconBgClassName, onClick }) => {
                   const isSelected = selectedStat === title;
                   return (
                     <button
@@ -266,6 +268,9 @@ export default function CustomersPage() {
                           <p className="text-2xl font-bold text-gray-900 mt-1">
                             {value}
                           </p>
+                          {hint && (
+                            <p className="text-xs text-gray-500 mt-1">{hint}</p>
+                          )}
                         </div>
                       </div>
                     </button>

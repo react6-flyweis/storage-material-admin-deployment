@@ -296,7 +296,7 @@ export default function EmployeeProfilePage() {
               {header.name}
             </h3>
             <div className="text-sm font-medium text-gray-600 mt-1">
-              {header.roleLabel || header.role}
+              {header.roleDisplay || header.roleLabel || header.role}
             </div>
             {header.joinedAt && (
               <div className="text-sm text-gray-400 mt-1">
@@ -485,7 +485,7 @@ export default function EmployeeProfilePage() {
           name: header.name,
           email: personalInfo.email,
           phone: personalInfo.phone,
-          role: personalInfo.role,
+          role: personalInfo.roleValue || personalInfo.role,
           status: header.isActive ? "active" : "inactive",
           password: "",
         }}

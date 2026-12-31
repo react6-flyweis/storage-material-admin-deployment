@@ -1,11 +1,22 @@
 import { apiClient } from "@/modules/auth/auth.api";
 
+export type AdminEmployeeCustomRole = {
+  _id: string;
+  name: string;
+  color?: string;
+  baseRole: string;
+};
+
 export type AdminEmployeeApiItem = {
   _id: string;
   name: string;
   email: string;
   phone?: string;
   role?: string;
+  roleRef?: string | null;
+  roleName?: string;
+  roleValue?: string;
+  customRole?: AdminEmployeeCustomRole | null;
   isActive?: boolean;
   createdAt?: string;
   assignedLeadCount?: number;
@@ -40,6 +51,7 @@ export type EmployeeProfileHeader = {
   avatar?: string;
   role: string;
   roleLabel: string;
+  roleDisplay?: string;
   joinedAt?: string;
   isActive: boolean;
   workSummary?: {
@@ -55,6 +67,7 @@ export type EmployeeProfilePersonalInfo = {
   joinDate?: string;
   role: string;
   roleDisplay?: string;
+  roleValue?: string;
   department?: string;
   permissionTags?: string[];
   permissions?: Record<string, unknown>;
