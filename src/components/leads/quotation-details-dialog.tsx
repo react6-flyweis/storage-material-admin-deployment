@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +24,9 @@ import {
   MessageSquare,
 } from "lucide-react";
 import type { Quotation } from "@/modules/quotations/quotations.api";
+import { useUpdateQuotationBrandMutation } from "@/modules/quotations/quotations.hooks";
+import { toast } from "sonner";
+import { getApiErrorMessage } from "@/lib/api-error";
 import dayjs from "dayjs";
 import QuotationApprovalTimeline from "./quotation-approval-timeline";
 import {
@@ -49,9 +53,47 @@ export default function QuotationDetailsDialog({
   onReject,
   onSend,
 }: QuotationDetailsDialogProps) {
+  const updateBrandMutation = useUpdateQuotationBrandMutation();
+  const [brandOverride, setBrandOverride] = useState<"SBD" | "SM" | null>(null);
+
+  useEffect(() => {
+    setBrandOverride(null);
+  }, [quotation?._id, quotation?.companyBrand]);
+
   if (!quotation) return null;
 
   const lifecycle = resolveQuotationLifecycle(quotation);
+  const currentBrand: "SBD" | "SM" =
+    brandOverride ?? (quotation.companyBrand === "SM" ? "SM" : "SBD");
+  const isAccepted =
+    quotation.workflowStatus === "accepted" || lifecycle.isCustomerAccepted;
+
+  const handleBrandChange = async (nextBrand: "SBD" | "SM") => {
+    if (
+      !quotation._id ||
+      currentBrand === nextBrand ||
+      isAccepted ||
+      updateBrandMutation.isPending
+    ) {
+      return;
+    }
+
+    try {
+      const res = await updateBrandMutation.mutateAsync({
+        quotationId: quotation._id,
+        companyBrand: nextBrand,
+      });
+      setBrandOverride(nextBrand);
+      toast.success(
+        res?.message ||
+          `Switched quotation to ${
+            nextBrand === "SM" ? "Storage Materials" : "Steel Building Depot"
+          }`,
+      );
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Failed to update company brand"));
+    }
+  };
   const isPending = lifecycle.isPendingApproval;
   const isApproved = lifecycle.isApproved;
   const isAdminRejected = lifecycle.isAdminRejected;
@@ -86,7 +128,7 @@ export default function QuotationDetailsDialog({
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <DialogTitle className="text-lg font-bold text-slate-900 tracking-tight">
                   Quotation #{quotation.quoteNumber}
                 </DialogTitle>
@@ -95,6 +137,42 @@ export default function QuotationDetailsDialog({
                 </span>
                 <QuotationStatusBadge
                   workflowStatus={quotation.workflowStatus}
+                  approvalStatus={quotation.approvalStatus}
+                  status={quotation.status}
+                />
+                <div
+                  className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5"
+                  title={
+                    isAccepted
+                      ? "This quotation was accepted by the customer; its company can no longer be changed"
+                      : "Switch quotation company brand"
+                  }
+                >
+                  {(
+                    [
+                      { value: "SBD", label: "Steel Building Depot" },
+                      { value: "SM", label: "Storage Materials" },
+                    ] as const
+                  ).map((option) => {
+                    const isActive = currentBrand === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        disabled={isAccepted || updateBrandMutation.isPending}
+                        onClick={() => handleBrandChange(option.value)}
+                        className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                          isActive
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
                   sendMethod={quotation.sendMethod}
                   showSendMethod
                 />

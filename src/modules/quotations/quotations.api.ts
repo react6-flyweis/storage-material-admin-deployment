@@ -177,6 +177,7 @@ export type Quotation = {
   markupValue?: number;
   finalPrice?: number;
   psf?: number;
+  companyBrand?: "SM" | "SBD" | null;
   
   pdfLink?: string;
   htmlPreviewLink?: string;
@@ -306,6 +307,28 @@ export async function getQuotationProvider(quotationId: string) {
 
 export async function updateQuotationProvider(quotationId: string, payload: UpdateQuotationPayload) {
   const response = await apiClient.put<QuotationResponse>(`/api/quotations/${quotationId}`, payload);
+  return response.data;
+}
+
+export type UpdateQuotationBrandResponse = {
+  success: boolean;
+  message?: string;
+  data?: {
+    quotationId: string;
+    quoteNumber?: string;
+    companyBrand: "SM" | "SBD";
+    company?: string;
+  };
+};
+
+export async function updateQuotationBrandProvider(
+  quotationId: string,
+  companyBrand: "SM" | "SBD",
+) {
+  const response = await apiClient.patch<UpdateQuotationBrandResponse>(
+    `/api/quotations/${encodeURIComponent(quotationId)}/brand`,
+    { companyBrand },
+  );
   return response.data;
 }
 
