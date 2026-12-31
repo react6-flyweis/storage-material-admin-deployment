@@ -37,6 +37,10 @@ import { apiClient } from "@/modules/auth/auth.api";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatBusinessUnit } from "@/modules/leads/business-unit";
 import { formatInstallAddress } from "@/lib/address";
+import {
+  LEAD_LIFECYCLE_STEPS,
+  getLeadLifecycleStepId,
+} from "@/modules/leads/lead-lifecycle";
 import { Link, useNavigate } from "react-router";
 
 type Lead = {
@@ -51,6 +55,7 @@ type Lead = {
   assignmentStatus?: string;
   progress?: number;
   progressStep?: string;
+  lifecycleStatus?: string;
   status?: string;
   statusColor?: string;
   quoteValue?: string;
@@ -463,21 +468,10 @@ export default function LeadDetailDialog({
     ? lifecycleUi.statusColor
     : lead.statusColor;
 
-  const getProgressIndex = (status: string | undefined, defaultProgress: number) => {
-    if (!status) return defaultProgress;
-    const s = status.toLowerCase();
-    if (s.includes("delivered") || s.includes("admin")) return 8;
-    if (s.includes("plant") || s.includes("po") || s.includes("released")) return 7;
-    if (s.includes("payment")) return 6;
-    if (s.includes("closed") || s.includes("won") || s.includes("deal")) return 5;
-    if (s.includes("negotiation")) return 4;
-    if (s.includes("quotation") || s.includes("quote")) return 3;
-    if (s.includes("proposal")) return 2;
-    if (s.includes("requirement")) return 1;
-    return 0;
-  };
-
-  const progressFromLifecycle = getProgressIndex(leadDetail?.lifecycleStatus, lead.progress ?? 0);
+  const effectiveLifecycleStatus =
+    leadDetail?.lifecycleStatus ?? lead.lifecycleStatus;
+  const currentStepNumber = getLeadLifecycleStepId(effectiveLifecycleStatus);
+  const totalLifecycleSteps = LEAD_LIFECYCLE_STEPS.length;
 
   const apiScoreBreakdown = leadDetail?.leadScoring?.scoreBreakdown;
   const normalizedScore =
@@ -536,18 +530,6 @@ export default function LeadDetailDialog({
     };
     return colors[color || ""] || "bg-gray-100 text-gray-700";
   };
-
-  const progressSteps = [
-    "Initial Contact",
-    "Requirements Gathered",
-    "Proposal Sent",
-    "Quotation Sent",
-    "Negotiation",
-    "Deal Closed",
-    "Payment Done",
-    "Released to Plant",
-    "Delivered",
-  ];
 
   const getScoreFillColorClass = (score: number) => getScoreTone(score).bar;
 
@@ -950,13 +932,13 @@ export default function LeadDetailDialog({
                   Progress Lifecycle
                 </h4>
                 <div className="space-y-3">
-                  {progressSteps.map((step, i) => {
-                    const idx = i + 1;
-                    const completed = idx <= progressFromLifecycle;
-                    const isCurrent = idx === progressFromLifecycle + 1;
+                  {LEAD_LIFECYCLE_STEPS.map((step) => {
+                    const idx = step.id;
+                    const completed = idx < currentStepNumber;
+                    const isCurrent = idx === currentStepNumber;
                     return (
                       <div
-                        key={step}
+                        key={step.value}
                         className="flex items-center justify-between"
                       >
                         <div className="flex items-center gap-3">
@@ -983,7 +965,7 @@ export default function LeadDetailDialog({
                                     : "text-gray-700"
                                 }`}
                             >
-                              {step}
+                              {step.fullLabel}
                             </div>
                             {isCurrent && (
                               <div className="text-xs text-gray-500">
@@ -1000,9 +982,7 @@ export default function LeadDetailDialog({
                   })}
                 </div>
                 <div className="mt-4 text-xs text-gray-500">
-                  Progress: Step{" "}
-                  {Math.min(progressFromLifecycle + 1, progressSteps.length)} of{" "}
-                  {progressSteps.length}
+                  Progress: Step {currentStepNumber} of {totalLifecycleSteps}
                 </div>
               </div>
 
@@ -1093,7 +1073,12 @@ export default function LeadDetailDialog({
       <TrackOrderLifecycleDialog
         open={isTrackDialogOpen}
         onOpenChange={setIsTrackDialogOpen}
-        lead={{ id: lead.id, name: lead.name, progress: progressFromLifecycle + 1 }}
+        lead={{
+          id: lead.id,
+          name: lead.name,
+          lifecycleStatus: effectiveLifecycleStatus,
+          progress: currentStepNumber,
+        }}
       />
 
       <DocumentsDialog

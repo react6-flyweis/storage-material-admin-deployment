@@ -18,35 +18,66 @@ export type LeadLifecycleStatusValue =
 export type LeadLifecycleStep = {
   id: number;
   label: string;
+  fullLabel: string;
   value: LeadLifecycleStatusValue;
   labelSub?: string;
   current?: boolean;
   date?: string;
 };
 
+const POST_SALES_STAGES = new Set([
+  "drawings_received",
+  "bom_received",
+  "bom_review",
+  "material_check",
+  "production_planning",
+  "fabrication_started",
+  "quality_inspection",
+  "packing_bundling",
+  "shipper_prepared",
+  "ready_for_delivery",
+  "dispatched",
+  "delivered",
+]);
+
+export const LEAD_LIFECYCLE_TOTAL_STEPS = LEAD_LIFECYCLE_STATUSES.length;
+
+const normalizeLeadLifecycleStatus = (status?: string | null) =>
+  status
+    ?.trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+
 export const LEAD_LIFECYCLE_STEPS: LeadLifecycleStep[] =
   LEAD_LIFECYCLE_STATUSES.map((status, index) => ({
     id: index + 1,
     label: status.label.replace(/ /g, "\n"),
+    fullLabel: status.label,
     value: status.value,
   }));
 
 export const getLeadLifecycleStepId = (status?: string | null) => {
-  if (!status) return 1;
+  const normalized = normalizeLeadLifecycleStatus(status);
+  if (!normalized) return 1;
 
   const index = LEAD_LIFECYCLE_STATUSES.findIndex(
-    (item) => item.value === status,
+    (item) => item.value === normalized,
   );
 
-  return index >= 0 ? index + 1 : 1;
+  if (index >= 0) return index + 1;
+  if (POST_SALES_STAGES.has(normalized)) return LEAD_LIFECYCLE_TOTAL_STEPS;
+  return 1;
 };
 
 export const getLeadLifecycleStatusLabel = (status?: string | null) => {
-  if (!status) return "—";
+  const normalized = normalizeLeadLifecycleStatus(status);
+  if (!normalized) return "—";
 
-  const matched = LEAD_LIFECYCLE_STATUSES.find((item) => item.value === status);
+  const matched = LEAD_LIFECYCLE_STATUSES.find(
+    (item) => item.value === normalized,
+  );
 
-  return matched?.label ?? status.replace(/_/g, " ");
+  return matched?.label ?? status!.replace(/_/g, " ");
 };
 
 export const getLeadLifecycleBadgeClassName = (status?: string | null) => {
