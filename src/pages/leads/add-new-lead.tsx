@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/popover";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
-  useCustomersQuery,
+  useAdminCustomerLookupQuery,
   useSalesEmployeesQuery,
 } from "@/modules/customers/customers.hooks";
 import { useCreateLeadMutation } from "@/modules/leads/leads.hooks";
@@ -181,8 +181,16 @@ export default function AddNewLead() {
     return () => clearTimeout(timer);
   }, [salesSearch]);
 
-  const { data: customersData, isLoading: isLoadingCustomers } =
-    useCustomersQuery(1, 100, { search: debouncedCustomerSearch });
+  const {
+    data: customersData,
+    isLoading: isLoadingCustomers,
+    isFetching: isFetchingCustomers,
+  } = useAdminCustomerLookupQuery(debouncedCustomerSearch, 20);
+  const [selectedCustomerObj, setSelectedCustomerObj] = useState<{
+    _id: string;
+    customerName: string;
+    email?: string | null;
+  } | null>(null);
   const { data: salesData, isLoading: isLoadingSales } = useSalesEmployeesQuery(
     { search: debouncedSalesSearch },
   );
@@ -228,17 +236,7 @@ export default function AddNewLead() {
   const selectedCustomerId = watch("customerId");
   const selectedAssignedSales = watch("assignedSales");
 
-  const filteredCustomers = (customersData?.data?.customers || []).filter(
-    (c) => {
-      if (!customerSearch.trim()) return true;
-      const q = customerSearch.toLowerCase();
-      return (
-        c.customerName.toLowerCase().includes(q) ||
-        (c.email ?? "").toLowerCase().includes(q) ||
-        c.customerId.toLowerCase().includes(q)
-      );
-    },
-  );
+  const lookupCustomers = customersData?.data?.customers || [];
   const filteredSales = salesData?.data?.employees || [];
 
   const handleNumberStep = (
@@ -373,9 +371,13 @@ export default function AddNewLead() {
                           ) {
                             return `${newlyAddedCustomer.customerName} (${newlyAddedCustomer.email || "No email"})`;
                           }
-                          const c = customersData?.data?.customers?.find(
-                            (x) => x._id === selectedCustomerId,
-                          );
+                          const c =
+                            lookupCustomers.find(
+                              (x) => x._id === selectedCustomerId,
+                            ) ||
+                            (selectedCustomerObj?._id === selectedCustomerId
+                              ? selectedCustomerObj
+                              : undefined);
                           if (!c) return "Select customer";
                           return `${c.customerName} (${c.email || "No email"})`;
                         })()
@@ -409,12 +411,14 @@ export default function AddNewLead() {
                     </Button>
                   </div>
                   <div className="max-h-[300px] overflow-y-auto p-1">
-                    {filteredCustomers.length === 0 ? (
+                    {lookupCustomers.length === 0 ? (
                       <div className="p-4 text-center text-sm text-muted-foreground">
-                        No customer found.
+                        {isLoadingCustomers || isFetchingCustomers
+                          ? "Searching customers..."
+                          : "No customer found."}
                       </div>
                     ) : (
-                      filteredCustomers.map((c) => (
+                      lookupCustomers.map((c) => (
                         <div
                           key={c._id}
                           className={cn(
@@ -422,6 +426,11 @@ export default function AddNewLead() {
                             selectedCustomerId === c._id ? "bg-slate-100" : "",
                           )}
                           onClick={() => {
+                            setSelectedCustomerObj({
+                              _id: c._id,
+                              customerName: c.customerName,
+                              email: c.email,
+                            });
                             setValue("customerId", c._id, {
                               shouldValidate: true,
                             });

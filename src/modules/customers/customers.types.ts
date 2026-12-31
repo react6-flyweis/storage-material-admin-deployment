@@ -216,12 +216,39 @@ export type GetCustomerInvoicesResponse = {
 };
 
 export type CustomerStatsData = {
+  scope?: string;
   totalCustomers?: number;
+  allCustomers?: number;
   activeCustomers?: number;
   totalProjects?: number;
   projectsInExecution?: number;
   projectsNotAssigned?: number;
   completedProjects?: number;
+};
+
+export type AdminCustomerLookupItem = {
+  _id: string;
+  customerId: string;
+  firstName?: string;
+  lastName?: string;
+  company?: string;
+  email?: string | null;
+  phone?: {
+    countryCode?: string;
+    number?: string;
+  };
+  isActive?: boolean;
+  createdAt?: string;
+  customerName: string;
+};
+
+export type GetAdminCustomerLookupResponse = {
+  success: boolean;
+  message: string;
+  data: {
+    customers: AdminCustomerLookupItem[];
+    total: number;
+  };
 };
 
 export type CustomerStatsResponse = {

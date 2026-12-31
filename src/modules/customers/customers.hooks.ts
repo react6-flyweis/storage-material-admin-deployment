@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getAdminCustomerDetailProvider,
+  getAdminCustomerLookupProvider,
   getAdminCustomersProvider,
   getCustomerProjectsProvider,
   getCustomerStatsProvider,
@@ -35,6 +36,20 @@ export function useCustomersQuery(
   return useQuery({
     queryKey: ["customers", "admin-list", page, limit, filters],
     queryFn: () => getAdminCustomersProvider(page, limit, filters),
+    staleTime: 60 * 1000,
+    placeholderData: keepPreviousData,
+    enabled: options?.enabled ?? true,
+  });
+}
+
+export function useAdminCustomerLookupQuery(
+  search?: string,
+  limit = 20,
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: ["customers", "admin-lookup", search ?? "", limit],
+    queryFn: () => getAdminCustomerLookupProvider(search, limit),
     staleTime: 60 * 1000,
     placeholderData: keepPreviousData,
     enabled: options?.enabled ?? true,
