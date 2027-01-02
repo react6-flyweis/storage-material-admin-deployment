@@ -766,7 +766,10 @@ const FreightCarrierDetails: React.FC = () => {
                     totalItems={carrierData.freightHistory.length}
                     rowsPerPage={rowsPerPage}
                     onPageChange={setCurrentPage}
-                    onRowsPerPageChange={setRowsPerPage}
+                    onRowsPerPageChange={(rows) => {
+                      setRowsPerPage(rows);
+                      setCurrentPage(1);
+                    }}
                   />
                 </div>
               )}

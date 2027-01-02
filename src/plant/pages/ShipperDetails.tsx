@@ -609,7 +609,10 @@ const ShipperDetails: React.FC = () => {
               onPageChange={setCurrentPage}
               totalItems={purchaseHistory.length}
               rowsPerPage={rowsPerPage}
-              onRowsPerPageChange={setRowsPerPage}
+              onRowsPerPageChange={(rows) => {
+                setRowsPerPage(rows);
+                setCurrentPage(1);
+              }}
             />
           </div>
 

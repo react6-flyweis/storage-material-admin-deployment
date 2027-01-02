@@ -32,9 +32,12 @@ export default function EmployeesPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
   const handleRoleFilterChange = (newRole: string) => {
+    setPage(1);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       if (!newRole || newRole === "all") {
@@ -53,13 +56,23 @@ export default function EmployeesPage() {
     });
   };
 
+  const handleSearchChange = (query: string) => {
+    setSearchQuery(query);
+    setPage(1);
+  };
+
+  const handleStatusFilterChange = (status: string) => {
+    setStatusFilter(status);
+    setPage(1);
+  };
+
   const { data: employeesResponse, isLoading: isEmployeesLoading } =
     useAdminEmployeesQuery({
       search: deferredSearchQuery,
       role: roleFilter,
       isActive: statusFilter === "all" ? undefined : statusFilter === "active",
-      page: 1,
-      limit: 100,
+      page,
+      limit,
     });
   const { data: employeeStatsResponse, isLoading: isEmployeeStatsLoading } =
     useEmployeeStatsQuery();
@@ -163,11 +176,19 @@ export default function EmployeesPage() {
         employees={employees}
         loading={isEmployeesLoading}
         searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        setSearchQuery={handleSearchChange}
         roleFilter={roleFilter}
         setRoleFilter={handleRoleFilterChange}
         statusFilter={statusFilter}
-        setStatusFilter={setStatusFilter}
+        setStatusFilter={handleStatusFilterChange}
+        totalItems={employeesResponse?.data.total ?? employees.length}
+        currentPage={page}
+        rowsPerPage={limit}
+        onPageChange={setPage}
+        onRowsPerPageChange={(rows) => {
+          setLimit(rows);
+          setPage(1);
+        }}
       />
     </div>
   );

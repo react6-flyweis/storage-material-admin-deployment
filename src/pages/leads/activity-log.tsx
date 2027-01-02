@@ -205,7 +205,10 @@ export default function ActivityLogPage() {
             <Input
               placeholder="Search by Lead, Client or Project"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setCurrentPage(1);
+              }}
             />
           </div>
         </div>

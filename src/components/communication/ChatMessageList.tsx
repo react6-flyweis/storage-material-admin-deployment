@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import {
   MessageCircle,
   Loader2,
@@ -23,6 +23,9 @@ interface ChatMessageListProps {
   /** Roles beside names are only shown in group chats. */
   chatType?: TeamChatType;
   groupMembers?: ChatGroupMember[];
+  hasMore?: boolean;
+  isFetchingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 export const ChatMessageList: React.FC<ChatMessageListProps> = ({
@@ -33,9 +36,49 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
   messagesEndRef,
   chatType,
   groupMembers,
+  hasMore = false,
+  isFetchingMore = false,
+  onLoadMore,
 }) => {
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const prevScrollHeightRef = useRef<number | null>(null);
+  const isPrependingRef = useRef(false);
+
+  const handleScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el || !hasMore || isFetchingMore || !onLoadMore) return;
+    if (el.scrollTop <= 80) {
+      prevScrollHeightRef.current = el.scrollHeight;
+      isPrependingRef.current = true;
+      onLoadMore();
+    }
+  };
+
+  useLayoutEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || !isPrependingRef.current || prevScrollHeightRef.current === null) {
+      return;
+    }
+    const heightDiff = el.scrollHeight - prevScrollHeightRef.current;
+    if (heightDiff > 0) {
+      el.scrollTop += heightDiff;
+    }
+    isPrependingRef.current = false;
+    prevScrollHeightRef.current = null;
+  }, [messages]);
+
   return (
-    <div className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-4">
+    <div
+      ref={scrollContainerRef}
+      onScroll={handleScroll}
+      className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-4"
+    >
+      {isFetchingMore && (
+        <div className="flex items-center justify-center gap-2 py-2 text-xs text-gray-400">
+          <Loader2 className="animate-spin h-4 w-4 text-blue-500" />
+          <span>Loading older messages...</span>
+        </div>
+      )}
       {isLoadingHistory ? (
         <div className="flex flex-col items-center justify-center h-full text-xs text-gray-400">
           <Loader2 className="animate-spin h-6 w-6 text-blue-500 mb-2" />

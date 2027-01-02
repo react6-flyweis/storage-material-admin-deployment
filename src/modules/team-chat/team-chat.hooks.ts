@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getUsersProvider,
   getConversationsProvider,
@@ -75,6 +75,47 @@ export function useGroupMessagesQuery(
   return useQuery<MessagesResponse>({
     queryKey: chatQueryKeys.groupMessages(groupId, page, limit),
     queryFn: () => getGroupMessagesProvider({ groupId, page, limit }),
+    enabled: isEnabled,
+  });
+}
+
+function getNextMessagesPageParam(lastPage: MessagesResponse, defaultLimit: number) {
+  const currentPage = lastPage.page || 1;
+  const pageLimit = lastPage.limit || defaultLimit;
+  if (lastPage.hasMore) return currentPage + 1;
+  return lastPage.total > currentPage * pageLimit ? currentPage + 1 : undefined;
+}
+
+export function useInfiniteDirectMessagesQuery(
+  userId: string,
+  options?: { limit?: number; enabled?: boolean }
+) {
+  const limit = options?.limit ?? 50;
+  const isEnabled = options?.enabled !== undefined ? options.enabled : Boolean(userId);
+
+  return useInfiniteQuery<MessagesResponse>({
+    queryKey: [...chatQueryKeys.directMessages(userId, 1, limit), "infinite"] as const,
+    queryFn: ({ pageParam }) =>
+      getDirectMessagesProvider({ userId, page: Number(pageParam) || 1, limit }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => getNextMessagesPageParam(lastPage, limit),
+    enabled: isEnabled,
+  });
+}
+
+export function useInfiniteGroupMessagesQuery(
+  groupId: string,
+  options?: { limit?: number; enabled?: boolean }
+) {
+  const limit = options?.limit ?? 50;
+  const isEnabled = options?.enabled !== undefined ? options.enabled : Boolean(groupId);
+
+  return useInfiniteQuery<MessagesResponse>({
+    queryKey: [...chatQueryKeys.groupMessages(groupId, 1, limit), "infinite"] as const,
+    queryFn: ({ pageParam }) =>
+      getGroupMessagesProvider({ groupId, page: Number(pageParam) || 1, limit }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => getNextMessagesPageParam(lastPage, limit),
     enabled: isEnabled,
   });
 }
