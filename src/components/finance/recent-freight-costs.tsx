@@ -11,6 +11,7 @@ import {
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Download, Loader2 } from "lucide-react";
+import Pagination from "@/components/Pagination";
 import {
   useRecentFreightCostsQuery,
   useExportFreightCostsMutation,
@@ -23,8 +24,8 @@ const statusStyles: Record<string, string> = {
 };
 
 export default function RecentFreightCosts() {
-  const [page] = useState(1);
-  const [limit] = useState(20);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
 
   const { data: response, isLoading } = useRecentFreightCostsQuery({
     page,
@@ -33,6 +34,7 @@ export default function RecentFreightCosts() {
   const exportMutation = useExportFreightCostsMutation();
 
   const costsList = response?.data?.costs ?? [];
+  const totalItems = response?.data?.total ?? 0;
 
   const handleExport = () => {
     exportMutation.mutate(undefined, {
@@ -191,6 +193,16 @@ export default function RecentFreightCosts() {
             )}
           </TableBody>
         </Table>
+        <Pagination
+          totalItems={totalItems}
+          currentPage={page}
+          rowsPerPage={limit}
+          onPageChange={setPage}
+          onRowsPerPageChange={(rows) => {
+            setLimit(rows);
+            setPage(1);
+          }}
+        />
       </CardContent>
     </Card>
   );

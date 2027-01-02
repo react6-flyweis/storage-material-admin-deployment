@@ -1,10 +1,12 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getCustomerDirectConversations,
   getCustomerDirectMessages,
+  getCustomerDirectMessagesPage,
   sendCustomerDirectMessage,
   type GetCustomerConversationsParams,
   type GetCustomerMessagesParams,
+  type CustomerDirectMessagesPage,
 } from "./customer-direct-chat.api";
 import type {
   CustomerDirectConversation,
@@ -39,6 +41,25 @@ export function useCustomerDirectMessagesQuery(
   return useQuery<CustomerDirectMessage[]>({
     queryKey: customerDirectChatQueryKeys.messages(customerId, params),
     queryFn: () => getCustomerDirectMessages(customerId, params),
+    enabled: Boolean(customerId) && options?.enabled !== false,
+  });
+}
+
+export function useInfiniteCustomerDirectMessagesQuery(
+  customerId: string,
+  options?: { limit?: number; enabled?: boolean }
+) {
+  const limit = options?.limit ?? 50;
+  return useInfiniteQuery<CustomerDirectMessagesPage>({
+    queryKey: [...customerDirectChatQueryKeys.messages(customerId, { limit }), "infinite"] as const,
+    queryFn: ({ pageParam }) =>
+      getCustomerDirectMessagesPage(customerId, {
+        page: Number(pageParam) || 1,
+        limit,
+      }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.hasMore ? (lastPage.page || 1) + 1 : undefined,
     enabled: Boolean(customerId) && options?.enabled !== false,
   });
 }

@@ -6,14 +6,14 @@ import { useSocket } from "@/context/useSocket";
 import {
   useChatUsersQuery,
   useChatConversationsQuery,
-  useDirectMessagesQuery,
-  useGroupMessagesQuery,
+  useInfiniteDirectMessagesQuery,
+  useInfiniteGroupMessagesQuery,
   useGroupDetailsQuery,
   chatQueryKeys,
 } from "@/modules/team-chat/team-chat.hooks";
 import {
   useCustomerDirectConversationsQuery,
-  useCustomerDirectMessagesQuery,
+  useInfiniteCustomerDirectMessagesQuery,
   useSendCustomerDirectMessageMutation,
   customerDirectChatQueryKeys,
 } from "@/modules/customer-direct-chat/customer-direct-chat.hooks";
@@ -80,6 +80,7 @@ export const CommunicationView: React.FC = () => {
   const [typingUsers, setTypingUsers] = useState<Record<string, { isTyping: boolean; name: string }>>({});
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const lastNewestMsgIdRef = useRef<string | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Team queries
@@ -137,12 +138,14 @@ export const CommunicationView: React.FC = () => {
   const isGroupActive = activeChat?.type === "group" && Boolean(activeChat.id);
   const isCustomerActive = activeChat?.type === "customer" && Boolean(activeChat.id);
 
-  // Team chat message history queries
+  // Team chat message history queries (infinite loading)
   const {
     data: directHistoryData,
     isLoading: isLoadingDirectHistory,
-  } = useDirectMessagesQuery(activeChat?.id || "", {
-    page: 1,
+    hasNextPage: hasMoreDirectMessages,
+    isFetchingNextPage: isFetchingMoreDirectMessages,
+    fetchNextPage: fetchMoreDirectMessages,
+  } = useInfiniteDirectMessagesQuery(activeChat?.id || "", {
     limit: 50,
     enabled: isDirectActive,
   });
@@ -150,8 +153,10 @@ export const CommunicationView: React.FC = () => {
   const {
     data: groupHistoryData,
     isLoading: isLoadingGroupHistory,
-  } = useGroupMessagesQuery(activeChat?.id || "", {
-    page: 1,
+    hasNextPage: hasMoreGroupMessages,
+    isFetchingNextPage: isFetchingMoreGroupMessages,
+    fetchNextPage: fetchMoreGroupMessages,
+  } = useInfiniteGroupMessagesQuery(activeChat?.id || "", {
     limit: 50,
     enabled: isGroupActive,
   });
@@ -161,11 +166,15 @@ export const CommunicationView: React.FC = () => {
     isLoading: isLoadingGroupDetails,
   } = useGroupDetailsQuery(activeChat?.id || "", isGroupActive);
 
-  // Customer direct chat history query
+  // Customer direct chat history query (infinite loading)
   const {
     data: customerHistoryData,
     isLoading: isLoadingCustomerHistory,
-  } = useCustomerDirectMessagesQuery(activeChat?.id || "", undefined, {
+    hasNextPage: hasMoreCustomerMessages,
+    isFetchingNextPage: isFetchingMoreCustomerMessages,
+    fetchNextPage: fetchMoreCustomerMessages,
+  } = useInfiniteCustomerDirectMessagesQuery(activeChat?.id || "", {
+    limit: 50,
     enabled: isCustomerActive,
   });
 
@@ -177,11 +186,12 @@ export const CommunicationView: React.FC = () => {
     let history: TeamMessage[] = [];
 
     if (isDirectActive) {
-      history = directHistoryData?.messages || [];
+      history = directHistoryData?.pages.flatMap((p) => p.messages) || [];
     } else if (isGroupActive) {
-      history = groupHistoryData?.messages || [];
+      history = groupHistoryData?.pages.flatMap((p) => p.messages) || [];
     } else if (isCustomerActive && customerHistoryData) {
-      history = customerHistoryData.map((m) => ({
+      const customerMessages = customerHistoryData.pages.flatMap((p) => p.messages);
+      history = customerMessages.map((m) => ({
         _id: m._id || m.messageId || `cmsg-${m.createdAt}-${Math.random()}`,
         messageId: m.messageId,
         customerId: m.customerId,
@@ -237,18 +247,51 @@ export const CommunicationView: React.FC = () => {
     activeChat,
   ]);
 
-  // Auto scroll to bottom
+  // Auto scroll to bottom on initial chat load or when a new message arrives at the bottom
   const scrollToBottom = (behavior: ScrollBehavior = "smooth") => {
     messagesEndRef.current?.scrollIntoView({ behavior });
   };
 
   useEffect(() => {
+    lastNewestMsgIdRef.current = null;
     scrollToBottom("auto");
   }, [activeChat?.id]);
 
   useEffect(() => {
-    scrollToBottom("smooth");
+    const newestMsg = displayedMessages[displayedMessages.length - 1];
+    const newestId = newestMsg?._id ?? null;
+    if (newestId && newestId !== lastNewestMsgIdRef.current) {
+      const behavior = lastNewestMsgIdRef.current === null ? "auto" : "smooth";
+      lastNewestMsgIdRef.current = newestId;
+      scrollToBottom(behavior);
+    }
   }, [displayedMessages]);
+
+  const hasMoreHistory = isDirectActive
+    ? Boolean(hasMoreDirectMessages)
+    : isGroupActive
+      ? Boolean(hasMoreGroupMessages)
+      : isCustomerActive
+        ? Boolean(hasMoreCustomerMessages)
+        : false;
+
+  const isFetchingMoreHistory = isDirectActive
+    ? isFetchingMoreDirectMessages
+    : isGroupActive
+      ? isFetchingMoreGroupMessages
+      : isCustomerActive
+        ? isFetchingMoreCustomerMessages
+        : false;
+
+  const handleLoadMoreHistory = () => {
+    if (isDirectActive && hasMoreDirectMessages && !isFetchingMoreDirectMessages) {
+      void fetchMoreDirectMessages();
+    } else if (isGroupActive && hasMoreGroupMessages && !isFetchingMoreGroupMessages) {
+      void fetchMoreGroupMessages();
+    } else if (isCustomerActive && hasMoreCustomerMessages && !isFetchingMoreCustomerMessages) {
+      void fetchMoreCustomerMessages();
+    }
+  };
 
   // Join / Leave channel lifecycle for Team Chat
   useEffect(() => {
@@ -650,6 +693,9 @@ export const CommunicationView: React.FC = () => {
               messagesEndRef={messagesEndRef}
               chatType={activeChat.type}
               groupMembers={isGroupActive ? groupDetails?.members : undefined}
+              hasMore={hasMoreHistory}
+              isFetchingMore={isFetchingMoreHistory}
+              onLoadMore={handleLoadMoreHistory}
             />
 
             <ChatInputBar

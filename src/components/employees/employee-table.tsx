@@ -27,6 +27,7 @@ import { DeleteEmployeeDialog } from "@/components/employees/delete-employee-dia
 import SuccessDialog from "@/components/success-dialog";
 import { useUpdateAdminEmployeeMutation } from "@/modules/employees/employees.hooks";
 import { useRolesQuery } from "@/modules/roles/roles.hooks";
+import Pagination from "@/components/Pagination";
 import { toast } from "sonner";
 
 export interface Employee {
@@ -52,6 +53,11 @@ interface EmployeeTableProps {
   setRoleFilter: (role: string) => void;
   statusFilter: string;
   setStatusFilter: (status: string) => void;
+  totalItems: number;
+  currentPage: number;
+  rowsPerPage: number;
+  onPageChange: (page: number) => void;
+  onRowsPerPageChange: (rows: number) => void;
 }
 
 const loadingRows = Array.from({ length: 5 });
@@ -65,6 +71,11 @@ export function EmployeeTable({
   setRoleFilter,
   statusFilter,
   setStatusFilter,
+  totalItems,
+  currentPage,
+  rowsPerPage,
+  onPageChange,
+  onRowsPerPageChange,
 }: EmployeeTableProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -220,7 +231,7 @@ export function EmployeeTable({
           <h3 className="font-semibold text-lg">
             {loading
               ? "Employee Directory"
-              : `Employee Directory (${filteredEmployees.length} employees)`}
+              : `Employee Directory (${totalItems} employees)`}
           </h3>
         </div>
 
@@ -407,6 +418,14 @@ export function EmployeeTable({
             No employees found matching your criteria.
           </div>
         )}
+
+        <Pagination
+          totalItems={totalItems}
+          currentPage={currentPage}
+          rowsPerPage={rowsPerPage}
+          onPageChange={onPageChange}
+          onRowsPerPageChange={onRowsPerPageChange}
+        />
       </div>
 
       <DeleteEmployeeDialog

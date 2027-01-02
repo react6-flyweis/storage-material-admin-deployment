@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams, useLocation } from "react-router";
 import { useAppBack } from "@/modules/navigation";
 import {
@@ -218,17 +218,18 @@ export default function AllProjectsPage() {
     const list = projectsResponse?.data?.projects ?? [];
     return list.map(mapApiProject);
   }, [projectsResponse]);
+  const totalProjects = projectsResponse?.data?.total ?? allProjects.length;
 
   // Derived stats from real data
   const statsData = useMemo(() => {
-    const total = allProjects.length;
+    const total = totalProjects;
     const completed = allProjects.filter((p) => p.status === "Completed").length;
     const wip = allProjects.filter(
       (p) => p.status === "Work in Progress",
     ).length;
     const canceled = allProjects.filter((p) => p.status === "Canceled").length;
     return { total, completed, wip, canceled };
-  }, [allProjects]);
+  }, [allProjects, totalProjects]);
 
   const projectStats = [
     {
@@ -257,7 +258,7 @@ export default function AllProjectsPage() {
     },
   ] as const;
 
-  // Search filter
+  // Search filter (applied to current server-paginated page)
   const filteredProjects = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     if (!query) return allProjects;
@@ -269,21 +270,10 @@ export default function AllProjectsPage() {
     );
   }, [allProjects, searchTerm]);
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredProjects.length / rowsPerPage),
-  );
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
-
-  const currentProjects = useMemo(() => {
-    const start = (currentPage - 1) * rowsPerPage;
-    return filteredProjects.slice(start, start + rowsPerPage);
-  }, [filteredProjects, currentPage, rowsPerPage]);
+  const currentProjects = filteredProjects;
+  const totalItemsForPagination = searchTerm.trim()
+    ? filteredProjects.length
+    : totalProjects;
 
   // Profile data
   const customerName =
@@ -365,7 +355,10 @@ export default function AllProjectsPage() {
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <Input
             value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
+            onChange={(event) => {
+              setSearchTerm(event.target.value);
+              setCurrentPage(1);
+            }}
             placeholder="Search"
             className="h-7 rounded-[4px] border-[#DDE5F3] bg-white pl-8 text-[12px] shadow-none placeholder:text-slate-400"
           />
@@ -524,7 +517,7 @@ export default function AllProjectsPage() {
 
       <div className="bg-white rounded">
         <Pagination
-          totalItems={filteredProjects.length}
+          totalItems={totalItemsForPagination}
           currentPage={currentPage}
           rowsPerPage={rowsPerPage}
           onPageChange={setCurrentPage}

@@ -116,26 +116,44 @@ export default function CarrierInvoicesPage() {
 
         <CarrierInvoiceFilters
           dateRange={dateRange}
-          setDateRange={setDateRange}
+          setDateRange={(range) => {
+            setDateRange(range);
+            setCurrentPage(1);
+          }}
           statusFilter={statusFilter}
-          setStatusFilter={setStatusFilter}
+          setStatusFilter={(status) => {
+            setStatusFilter(status);
+            setCurrentPage(1);
+          }}
           payableStatusFilter={payableStatusFilter}
-          setPayableStatusFilter={setPayableStatusFilter}
+          setPayableStatusFilter={(status) => {
+            setPayableStatusFilter(status);
+            setCurrentPage(1);
+          }}
           projectFilter={projectFilter}
-          setProjectFilter={setProjectFilter}
+          setProjectFilter={(project) => {
+            setProjectFilter(project);
+            setCurrentPage(1);
+          }}
         />
 
         <CarrierInvoiceTable
           invoices={invoices}
           isLoading={isLoading}
           searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
+          onSearchChange={(q) => {
+            setSearchQuery(q);
+            setCurrentPage(1);
+          }}
           currentPage={currentPage}
           onPageChange={setCurrentPage}
           totalPages={totalPages}
           totalItems={totalItems}
           rowsPerPage={rowsPerPage}
-          onRowsPerPageChange={setRowsPerPage}
+          onRowsPerPageChange={(rows) => {
+            setRowsPerPage(rows);
+            setCurrentPage(1);
+          }}
           onRefetch={refetch}
         />
       </div>

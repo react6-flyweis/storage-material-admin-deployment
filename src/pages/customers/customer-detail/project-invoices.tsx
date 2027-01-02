@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router";
 import { useAppBack } from "@/modules/navigation";
 import { toast } from "sonner";
@@ -49,18 +50,22 @@ export default function ProjectInvoicesPage() {
   const defaultFallback = customerId && leadId ? `/customers/${customerId}/project-details/${leadId}` : "/customers";
   const { goBack } = useAppBack(defaultFallback);
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+
   const { data: statsData, isLoading: isStatsLoading } =
     useGetProjectInvoiceStatsQuery(customerId, leadId);
   const stats = statsData?.data || {};
 
   const { data: invoicesResponse, isLoading: isInvoicesLoading } =
-    useGetAdminProjectInvoicesQuery(customerId, leadId);
+    useGetAdminProjectInvoicesQuery(customerId, leadId, {
+      page: currentPage,
+      limit: rowsPerPage,
+      search: searchQuery.trim() || undefined,
+    });
   const invoicesData = invoicesResponse?.data?.payments || [];
-  const pagination = {
-    total: invoicesResponse?.data?.total || 0,
-    page: 1,
-    limit: 10,
-  };
+  const totalItems = invoicesResponse?.data?.total || 0;
 
   const isLoading = isLeadLoading || isStatsLoading || isInvoicesLoading;
 
@@ -166,6 +171,11 @@ export default function ProjectInvoicesPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <Input
             placeholder="Search"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
             className="pl-9 bg-white border-slate-200"
           />
         </div>
@@ -370,13 +380,14 @@ export default function ProjectInvoicesPage() {
       </Card>
       <div className="flex items-center justify-between  bg-white">
         <Pagination
-          totalItems={pagination.total}
-          currentPage={pagination.page}
-          onPageChange={() => {}}
-          onRowsPerPageChange={(row) => {
-            console.log("Rows per page changed to:", row);
+          totalItems={totalItems}
+          currentPage={currentPage}
+          onPageChange={setCurrentPage}
+          onRowsPerPageChange={(rows) => {
+            setRowsPerPage(rows);
+            setCurrentPage(1);
           }}
-          rowsPerPage={pagination.limit}
+          rowsPerPage={rowsPerPage}
           rowsPerPageOptions={[10, 20, 50]}
         />
       </div>

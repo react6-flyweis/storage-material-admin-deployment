@@ -200,7 +200,10 @@ export default function CustomersPage() {
     <>
       <FilterTabs
         initialPeriod={period}
-        onPeriodChange={(newPeriod) => setPeriod(newPeriod)}
+        onPeriodChange={(newPeriod) => {
+          setPeriod(newPeriod);
+          setCurrentPage(1);
+        }}
       />
       <div className="p-6 space-y-6" data-tour="customers-page">
         {/* Header */}
@@ -298,9 +301,15 @@ export default function CustomersPage() {
                   onPageChange={setCurrentPage}
                   onRowsPerPageChange={handleRowsPerPageChange}
                   searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
+                  onSearchChange={(q) => {
+                    setSearchQuery(q);
+                    setCurrentPage(1);
+                  }}
                   statusFilter={statusFilter}
-                  onStatusFilterChange={setStatusFilter}
+                  onStatusFilterChange={(s) => {
+                    setStatusFilter(s);
+                    setCurrentPage(1);
+                  }}
                 />
 
                 <div className="rounded-lg border border-gray-200 bg-white">

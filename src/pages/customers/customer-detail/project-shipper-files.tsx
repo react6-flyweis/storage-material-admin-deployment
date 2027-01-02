@@ -186,7 +186,13 @@ export default function ProjectShipperFilesPage() {
             Filter
           </Button>
         </div>
-        <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val)}>
+        <Select
+          value={statusFilter}
+          onValueChange={(val) => {
+            setStatusFilter(val);
+            setCurrentPage(1);
+          }}
+        >
           <SelectTrigger className="w-[160px] bg-white text-slate-700 border-slate-200">
             <SelectValue placeholder="Select Status" />
           </SelectTrigger>
